@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Coffee tracker</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+</head><body>
+<header><h1>Coffee tracker</h1><div class="row" id="top" hidden><span id="where" class="muted"></span><button id="csv" type="button">Download CSV</button><button id="lock" type="button">Lock</button></div></header>
+<main>
+<section id="unlock" class="card narrow">
+  <h2>Open your ledger</h2>
+  <p class="muted">This page holds no data. It reads and writes <code>data.json</code> in your private GitHub repo.</p>
+  <form id="unlockForm">
+    <label>Data repo <input id="repo" autocomplete="off" spellcheck="false" required></label>
+    <label>Fine-grained token <input id="token" type="password" autocomplete="off" required></label>
+    <label class="check"><input id="remember" type="checkbox"> Remember on this device (otherwise until the tab closes)</label>
+    <div class="row"><button class="primary">Open</button><button type="button" id="demo">Try with sample data</button></div>
+  </form>
+  <details><summary>How to make a token</summary><ol><li>GitHub → Settings → Developer settings → Fine-grained tokens.</li><li>Repository access: only the data repo.</li><li>Permissions: Contents, read and write. Nothing else.</li><li>Pick a short expiry, such as 90 days.</li></ol></details>
+</section>
+<div id="app" hidden>
+  <section class="card"><div class="row" id="tabs" role="group" aria-label="Entry type"></div><form id="entry" novalidate></form></section>
+  <section id="tiles" class="tiles"></section>
+  <div class="row filter"><label>Charts show <select id="range"><option value="all">all time</option><option value="12" selected>last 12 months</option><option value="24">last 24 months</option></select></label></div>
+  <div class="grid" id="charts"></div>
+  <section class="card"><div class="row between"><h2>Entries</h2><label>Show <select id="kind"></select></label></div><div class="scroll"><table id="list"></table></div></section>
+</div>
+</main>
+<div id="tip" role="status" hidden></div><div id="msg" role="alert" hidden></div>
+<script type="module" src="app.js"></script>
+</body></html>

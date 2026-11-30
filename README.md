@@ -1,0 +1,9 @@
+# Coffee tracker
+
+A static page for a shared coffee kitty. The code is public; the ledger is not here. The page reads and writes
+`data.json` in a separate private repo, using a fine-grained token you paste in (that one repo, Contents: read and write).
+
+Cups count against stock in the month they were drunk, never on the payment date. Weigh-ins reset the stock estimate,
+and whatever is missing between two weigh-ins is reported as unrecorded coffee.
+
+Tests: `node --test test/`. No dependencies, no build step.
