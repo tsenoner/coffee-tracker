@@ -6,13 +6,13 @@ const enc = s => { let o = ''; for (const c of new TextEncoder().encode(s)) o +=
 export class GitHubStore {
   constructor({ repo, token }) { this.url = `${API}/repos/${repo}/contents/data.json`; this.token = token; this.sha = null; }
   async call(opts = {}) {
-    let r;
+    let r; const put = opts.method === 'PUT';
     try {
-      r = await fetch(this.url, { cache: 'no-store', ...opts, headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${this.token}`, 'X-GitHub-Api-Version': '2022-11-28' } });
-    } catch { throw new Error('Could not reach GitHub. Check your connection.'); }
-    if (r.ok) return r.json();
+      r = await fetch(this.url, { cache: 'no-store', signal: AbortSignal.timeout(15000), ...opts, headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${this.token}`, 'X-GitHub-Api-Version': '2022-11-28' } });
+      if (r.ok) return await r.json();
+    } catch { throw Object.assign(new Error('Could not reach GitHub. Check your connection.'), { uncertain: put }); }
     const err = new Error({ 401: 'GitHub rejected the token. It may have expired.', 403: 'The token is not allowed to do this. It needs Contents: read and write.', 404: 'Repo or data.json not found, or the token has no access to it.' }[r.status] || `GitHub error ${r.status}.`);
-    err.status = r.status; throw err;
+    err.status = r.status; err.uncertain = put && r.status >= 500; throw err;
   }
   async load() { const j = await this.call(); this.sha = j.sha; return JSON.parse(dec(j.content)); }
   // change(data) must mutate data; on a conflict it is re-applied to the newest version.

@@ -1,31 +1,48 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
-<title>Coffee tracker</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<title>Coffee</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
 </head><body>
-<header><h1>Coffee tracker</h1><div class="row" id="top" hidden><span id="where" class="muted"></span><button id="csv" type="button">Download CSV</button><button id="lock" type="button">Lock</button></div></header>
-<main>
-<section id="unlock" class="card narrow">
-  <h2>Open your ledger</h2>
-  <p class="muted">This page holds no data. It reads and writes <code>data.json</code> in your private GitHub repo.</p>
-  <form id="unlockForm">
-    <label>Data repo <input id="repo" autocomplete="off" spellcheck="false" required></label>
-    <label>Fine-grained token <input id="token" type="password" autocomplete="off" required></label>
-    <label class="check"><input id="remember" type="checkbox"> Remember on this device (otherwise until the tab closes)</label>
-    <div class="row"><button class="primary">Open</button><button type="button" id="demo">Try with sample data</button></div>
+<button type="button" class="skip" id="skip">Skip to content</button>
+<header><div class="bar">
+  <span class="brand">Coffee</span>
+  <nav id="nav" aria-label="Main" hidden>
+    <a href="#/"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Overview</span></a>
+    <a href="#/money"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span>Money</span></a>
+    <a href="#/beans"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 5h-2"/></svg><span>Beans</span></a>
+    <a href="#/entries"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Entries</span></a>
+    <a href="#/add" class="add"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add<span class="wide"> entry</span></span></a>
+  </nav>
+  <details id="menu" hidden><summary>Menu</summary><div>
+    <p id="where"></p><button type="button" id="csv">Download CSV</button><button type="button" id="lock">Lock</button>
+  </div></details>
+</div></header>
+<p id="sample" hidden>Sample data. Changes are not saved. <button type="button" class="link" id="leaveSample">Open your ledger</button></p>
+<p id="alert" role="alert" hidden><span></span><button type="button" class="link">Dismiss</button></p>
+<main id="main" tabindex="-1">
+<noscript><p>This page needs JavaScript.</p></noscript>
+<p id="opening" role="status" hidden>Opening your ledger…</p>
+<section id="unlock" class="surface narrow" hidden>
+  <h1>Open your ledger</h1>
+  <p>This page holds no data. It reads and writes <code>data.json</code> in your private GitHub repo.</p>
+  <form id="unlockForm" novalidate>
+    <p class="error" id="unlockErr" role="alert" hidden></p>
+    <div class="field"><label for="repo">Data repo</label><input id="repo" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label for="token">Fine-grained token</label><input id="token" type="password" autocomplete="off"></div>
+    <label class="check"><input id="remember" type="checkbox"><span>Remember on this device (otherwise until the tab closes)</span></label>
+    <div class="actions"><button class="primary" id="openBtn">Open</button><button type="button" class="link" id="retry" hidden>Try again</button><button type="button" class="link" id="demo">Try with sample data</button></div>
   </form>
   <details><summary>How to make a token</summary><ol><li>GitHub → Settings → Developer settings → Fine-grained tokens.</li><li>Repository access: only the data repo.</li><li>Permissions: Contents, read and write. Nothing else.</li><li>Pick a short expiry, such as 90 days.</li></ol></details>
 </section>
-<div id="app" hidden>
-  <section class="card"><div class="row" id="tabs" role="group" aria-label="Entry type"></div><form id="entry" novalidate></form></section>
-  <section id="tiles" class="tiles"></section>
-  <div class="row filter"><label>Charts show <select id="range"><option value="all">all time</option><option value="12" selected>last 12 months</option><option value="24">last 24 months</option></select></label></div>
-  <div class="grid" id="charts"></div>
-  <section class="card"><div class="row between"><h2>Entries</h2><label>Show <select id="kind"></select></label></div><div class="scroll"><table id="list"></table></div></section>
-</div>
+<div id="view"></div>
 </main>
-<div id="tip" role="status" hidden></div><div id="msg" role="alert" hidden></div>
+<dialog id="entry" aria-labelledby="entryTitle"><form id="entryForm" novalidate>
+  <h2 id="entryTitle" tabindex="-1"></h2><button type="button" class="link" id="entryClose">Close</button>
+  <div id="entryBody"></div>
+  <p id="receipt"></p><button class="primary" id="entrySave" aria-describedby="receipt">Save</button>
+</form></dialog>
+<div id="toast" hidden></div><p id="status" class="sr" role="status"></p>
 <script type="module" src="app.js"></script>
 </body></html>

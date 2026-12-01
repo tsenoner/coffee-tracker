@@ -34,3 +34,38 @@ test('a new day moves only dates that still hold the old default', () => {
   assert.deepEqual(M.rollDefaults({ from: '2026-11', to: '2026-11' }, '2026-12-31', '2027-01-01'), { from: '2026-12', to: '2026-12' });
   assert.deepEqual(M.rollDefaults({ paid_on: '2026-12-01', from: '2026-11', to: '2026-11' }, '2026-12-01', '2026-12-02'), { paid_on: '2026-12-02' });
 });
+
+test('a discount that is not a number is refused', () => {
+  const p = { type: 'purchase', date: '2026-11-30', kg: 6, paid: 103 };
+  assert.equal(M.validate({ ...p, discount: NaN }), 'The discount must be 0 or more.');
+  assert.equal(M.validate({ ...p, discount: null }), 'The discount must be 0 or more.');
+  assert.equal(M.validate(p), null); assert.equal(M.validate({ ...p, paid: 0 }), null);
+});
+test('check reports each bad field', () => {
+  assert.deepEqual(M.check({ type: 'cups', payer: '', months: [], amount: NaN, price: .6 }).map(x => x.field), ['payer', 'months', 'cups']);
+  assert.deepEqual(M.check({ type: 'cups', payer: 'A', months: ['2026-01'], amount: NaN, price: NaN }).map(x => x.field), ['price']);
+});
+test('month guess follows the payer', () => {
+  const g = ms => M.guessMonth(base([cups(ms, 6)]), 'A', '2026-12');
+  assert.equal(g(['2026-10']), '2026-11'); assert.equal(g(['2026-12']), '2026-12'); assert.equal(g(['2026-08']), '2026-09');
+  assert.equal(g(['2026-07']), '2026-11'); assert.equal(M.guessMonth(base([]), '', '2027-01'), '2026-12');
+});
+test('months read as words', () => {
+  assert.equal(M.monthsText(['2026-06']), 'June 2026'); assert.equal(M.monthsText(['2026-06', '2026-07', '2026-08']), 'June to August 2026');
+  assert.equal(M.monthsText(['2025-12', '2026-01']), 'December 2025 to January 2026');
+  assert.equal(M.monthsText(['2026-06', '2026-07', '2026-10']), 'Jun, Jul, Oct 2026'); assert.equal(M.monthsText(['2024-12', '2025-03']), 'Dec 2024, Mar 2025');
+});
+test('search matches words, accents, amounts and state', () => {
+  const e = { type: 'cups', payer: 'Zoë', months: ['2026-10'], amount: 18.5, price: .6, paid_on: null, note: '' };
+  for (const q of ['zoe', 'october 18,5', '18.50 owed', 'CUPS 2026-10', '']) assert.ok(M.matches(e, q), q);
+  assert.ok(!M.matches(e, 'zoe paid')); assert.ok(M.matches({ type: 'expense', date: '2025-04-08', amount: 25, category: 'Equipment', note: 'Wasserkocher' }, 'wasser apr'));
+});
+test('an unanswered save is marked uncertain, a refused one is not', async () => {
+  const real = globalThis.fetch, reply = { sha: 's', content: btoa('{"entries":[]}') };
+  const run = async put => { globalThis.fetch = async (u, o) => o.method === 'PUT' ? put() : new Response(JSON.stringify(reply)); try { await new GitHubStore({ repo: 'a/b', token: 't' }).save(() => {}, 'm'); } catch (e) { return e; } };
+  try {
+    assert.equal((await run(() => { throw new TypeError('x'); })).uncertain, true);
+    assert.equal((await run(() => new Response('', { status: 502 }))).uncertain, true);
+    assert.equal((await run(() => new Response('', { status: 401 }))).uncertain, false);
+  } finally { globalThis.fetch = real; }
+});

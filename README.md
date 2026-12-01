@@ -7,3 +7,6 @@ Cups count against stock in the month they were drunk, never on the payment date
 and whatever is missing between two weigh-ins is reported as unrecorded coffee.
 
 Tests: `node --test test/`. No dependencies, no build step.
+
+Files: `app.js` (routes, saving, undo), `entry.js` (add and edit dialog), `views.js` (the four views), `charts.js`
+(helpers and the line chart), `model.js` (calculations), `store.js` (GitHub API).

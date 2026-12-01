@@ -108,20 +108,58 @@ export function resultSeries(d) {
 export const purchases = d => of(d, 'purchase').sort((a, b) => a.date < b.date ? -1 : 1)
   .map(e => ({ date: e.date, kg: e.kg, paid: e.paid, perKg: e.paid / e.kg, listPerKg: listPrice(e) / e.kg, note: e.note || '' }));
 
-export function validate(e) {
-  const date = /^\d{4}-\d{2}-\d{2}$/, pos = x => Number.isFinite(x) && x > 0;
-  if (!TYPES.includes(e.type)) return 'Unknown entry type.';
+export const NAMES = { cups: 'Cups', purchase: 'Beans bought', expense: 'Other cost', income: 'Other income', weigh: 'Weigh-in', adjust: 'Known use' };
+
+// Every problem with an entry, as { field, message }, in form order.
+export function check(e) {
+  const out = [], bad = (field, message) => out.push({ field, message });
+  const pos = x => Number.isFinite(x) && x > 0, isDate = x => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
+  if (!TYPES.includes(e.type)) { bad('type', 'Choose what kind of entry this is.'); return out; }
   if (e.type === 'cups') {
-    if (!e.payer) return 'Choose who drank the coffee.';
-    if (!e.months?.length || !e.months.every(m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m))) return 'Choose the month.';
-    if (!pos(e.amount) || !pos(e.price)) return 'Enter the number of cups.';
-    if (e.paid_on && !date.test(e.paid_on)) return 'Check the payment date.';
-    return null;
+    if (!e.payer) bad('payer', 'Choose a name.');
+    if (!e.months?.length || !e.months.every(m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m))) bad('months', 'Choose the month.');
+    if (!pos(e.price)) bad('price', 'Enter a price above 0.');
+    else if (!pos(e.amount)) bad('cups', 'Enter the number of cups, above 0.');
+    if (e.paid_on && !isDate(e.paid_on)) bad('paid_on', 'Enter a date.');
+    return out;
   }
-  if (!date.test(e.date || '')) return 'Enter a date.';
-  if (e.type === 'purchase' && (!pos(e.kg) || !Number.isFinite(e.paid) || e.paid < 0 || !((e.discount || 0) >= 0))) return 'Enter kg, the amount paid, and a discount of 0 or more.';
-  if ((e.type === 'expense' || e.type === 'income') && !pos(e.amount)) return 'Enter an amount above 0.';
-  if (e.type === 'weigh' && !(Number.isFinite(e.kg) && e.kg >= 0)) return 'Enter the weight in kg.';
-  if (e.type === 'adjust' && !(Number.isFinite(e.kg) && e.kg !== 0)) return 'Enter the kg to add or remove.';
-  return null;
+  if (!isDate(e.date)) bad('date', 'Enter a date.');
+  if (e.type === 'purchase' && !pos(e.kg)) bad('kg', 'Enter the weight in kg, above 0.');
+  if (e.type === 'purchase' && !(Number.isFinite(e.paid) && e.paid >= 0)) bad('paid', 'Enter the amount paid, 0 or more.');
+  if (e.type === 'purchase' && e.discount !== undefined && !(Number.isFinite(e.discount) && e.discount >= 0)) bad('discount', 'The discount must be 0 or more.');
+  if ((e.type === 'expense' || e.type === 'income') && !pos(e.amount)) bad('amount', 'Enter an amount above 0.');
+  if (e.type === 'weigh' && !(Number.isFinite(e.kg) && e.kg >= 0)) bad('kg', 'Enter the weight in kg, 0 or more.');
+  if (e.type === 'adjust' && !(Number.isFinite(e.kg) && e.kg !== 0)) bad('kg', 'Enter the weight in kg, above 0.');
+  return out;
+}
+export const validate = e => check(e)[0]?.message ?? null;
+
+// The month after this payer's latest recorded one, unless that was long ago.
+export function guessMonth(d, payer, thisM) {
+  const last = prevMonth(thisM), got = of(d, 'cups').filter(e => e.payer === payer).flatMap(e => e.months).sort();
+  if (!payer || !got.length) return last;
+  const g = nextMonth(got[got.length - 1]);
+  if (g > thisM) return thisM;
+  return g < prevMonth(prevMonth(prevMonth(thisM))) ? last : g;
+}
+
+const monthName = (m, style) => new Date(utc(m + '-01')).toLocaleDateString('en-GB', { month: style, timeZone: 'UTC' });
+export const monthText = m => monthName(m, 'long') + ' ' + m.slice(0, 4);
+export const monthShort = m => monthName(m, 'short') + ' ' + m.slice(0, 4);
+export const dayText = d => `${+d.slice(8)} ${monthShort(d.slice(0, 7))}`;
+export function monthsText(ms) {
+  const a = ms[0], z = ms[ms.length - 1], y = m => m.slice(0, 4);
+  if (a === z) return monthText(a);
+  if (ms.every((m, i) => !i || m === nextMonth(ms[i - 1]))) return `${y(a) === y(z) ? monthName(a, 'long') : monthText(a)} to ${monthText(z)}`;
+  return ms.map((m, i) => monthName(m, 'short') + (ms[i + 1] && y(ms[i + 1]) === y(m) ? '' : ' ' + y(m))).join(', ');
+}
+
+const plain = s => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+// Every word of the query must appear somewhere in the entry.
+export function matches(e, query) {
+  const nums = [e.amount, e.paid, e.kg, e.discount, e.type === 'cups' ? cupsOf(e) : null].filter(x => x != null)
+    .flatMap(x => [x.toFixed(2), String(+x.toFixed(2))]).flatMap(x => [x, x.replace('.', ',')]);
+  const when = [...(e.months || []).flatMap(m => [m, monthText(m)]), ...[e.date, e.paid_on].filter(Boolean).flatMap(d => [d, dayText(d), monthText(d.slice(0, 7))])];
+  const hay = plain([NAMES[e.type], e.payer, e.category, e.note, ...when, ...nums, e.type === 'cups' ? (e.paid_on ? 'paid' : 'owed') : ''].filter(Boolean).join(' '));
+  return plain(query).split(/\s+/).filter(Boolean).every(w => hay.includes(w));
 }
