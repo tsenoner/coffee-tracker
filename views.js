@@ -2,7 +2,7 @@
 import * as M from './model.js';
 import { h, table, timeChart } from './charts.js';
 
-export const eur = v => (v < -0.004 ? '−' : '') + '€' + Math.abs(v).toFixed(2);
+export const eur = v => (v < -0.004 ? '−' : '') + '€' + Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const kg = v => (v < -0.004 ? '−' : '') + Math.abs(v).toFixed(2) + ' kg';
 export const plural = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
 export const cupsText = n => plural(+n.toFixed(1), 'cup');

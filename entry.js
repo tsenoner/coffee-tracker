@@ -13,7 +13,7 @@ const HINT = {
 const numText = x => x == null ? '' : String(x);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // Fields that only make sense together.
-const GROUPS = [['payer', 'newpayer'], ['month', 'from', 'to'], ['pay', 'paid_on'], ['cups', 'price'], ['kg', 'sign']];
+const GROUPS = [['payer', 'newpayer'], ['month', 'from', 'to'], ['pay', 'paid_on']];
 const price = p => +p.toFixed(2) === p ? eur(p) : '€' + p;
 
 export function entryDialog(ctx) {
@@ -24,7 +24,7 @@ export function entryDialog(ctx) {
   // ---------- drafts ----------
   function fresh(key, type, old) {
     const v = { note: old?.note || '' }, on = old?.date || ctx.today();
-    const draft = { key, type, old, id: old ? old.id : crypto.randomUUID(), v, touched: new Set(), dirty: false, errors: {}, open: false, alert: '', restored: false, count: null, sent: null };
+    const draft = { key, type, old, id: old ? old.id : crypto.randomUUID(), v, touched: new Set(), dirty: false, errors: {}, open: false, alert: '', restored: false, count: null };
     if (type === 'cups') {
       Object.assign(v, { payer: old?.payer || '', newpayer: '', cups: old ? numText(+M.cupsOf(old).toFixed(2)) : '', price: String(old?.price ?? data().settings.price), pay: !old ? 'today' : old.paid_on ? 'day' : 'no', paid_on: old?.paid_on || '' });
       const guess = M.guessMonth(data(), v.payer, thisM());
@@ -41,7 +41,7 @@ export function entryDialog(ctx) {
     const old = kind === 'edit' ? data().entries.find(e => e.id === arg) : null, key = kind + ':' + arg;
     if (kind === 'edit' && !old) { drafts.delete(key); return false; }
     let draft = drafts.get(key);
-    if (draft && !draft.old && data().entries.some(e => e.id === draft.id)) { drafts.delete(key); draft = null; } // it did get saved
+    if (draft && !draft.old && data().entries.some(e => e.id === draft.id)) { drafts.delete(key); ctx.toast('Your earlier entry was saved.', { link: ['Check it', '#/edit/' + draft.id] }); draft = null; }
     if (draft?.dirty) { draft.restored = !dlg.open; draft = rebase(draft); } else drafts.set(key, draft = fresh(key, old ? old.type : arg, old && structuredClone(old)));
     d = draft;
     const was = dlg.open;
@@ -57,12 +57,12 @@ export function entryDialog(ctx) {
   // The entry changed underneath: take the new version and keep only what was typed here.
   function rebase(draft) {
     const cur = draft.old && data().entries.find(e => e.id === draft.id);
-    if (!cur || same(cur, draft.old) || same(cur, draft.sent)) return draft;
-    const next = Object.assign(fresh(draft.key, cur.type, structuredClone(cur)), { restored: draft.restored, alert: draft.alert, sent: draft.sent });
+    if (!cur || same(cur, draft.old) || ctx.sent(cur)) return draft;
+    const next = Object.assign(fresh(draft.key, cur.type, structuredClone(cur)), { restored: draft.restored, alert: draft.alert });
     if (cur.type === draft.type) {
       for (const k of draft.touched) for (const g of GROUPS.find(g => g.includes(k)) || [k]) next.v[g] = draft.v[g];
-      Object.assign(next, { touched: draft.touched, dirty: draft.dirty, open: draft.open || next.open });
-    }
+      Object.assign(next, { touched: draft.touched, dirty: draft.dirty, open: draft.open || next.open, count: draft.count });
+    } else if (draft.touched.has('note')) { next.v.note = draft.v.note; next.touched.add('note'); next.dirty = next.open = true; }
     drafts.set(draft.key, next);
     return next;
   }
@@ -158,9 +158,9 @@ export function entryDialog(ctx) {
     return h('div', { className: 'extras actions' }, h('button', { type: 'button', className: 'quiet', id: 'wasCount', onclick: () => { d.count = ''; render(); $('f_count').focus(); } }, 'Was a count'), del);
   }
   function countForm() {
-    const el = h('input', { id: 'f_count', inputMode: 'decimal', autocomplete: 'off', value: d.count, ...bad('count', true), oninput: () => { d.count = el.value; if (d.errors.count) { delete d.errors.count; el.removeAttribute('aria-invalid'); $('e_count')?.remove(); } } });
+    const el = h('input', { id: 'f_count', inputMode: 'decimal', autocomplete: 'off', value: d.count, ...bad('count', true), oninput: () => { d.count = el.value; d.dirty = true; if (d.errors.count) { delete d.errors.count; el.removeAttribute('aria-invalid'); $('e_count')?.remove(); } } });
     return [h('div', { className: 'field' }, h('label', { htmlFor: 'f_count' }, `Weight on ${M.dayText(d.old.date)}, kg`), el, h('p', { className: 'sub', id: 'h_count' }, 'Changes this to a weigh-in and removes its note.'), err('count')),
-      h('div', { className: 'actions' }, h('button', { className: 'primary' }, 'Change to weigh-in'), h('button', { type: 'button', className: 'link', onclick: () => { d.count = null; delete d.errors.count; render(); $('wasCount').focus(); } }, 'Cancel'))];
+      h('div', { className: 'actions' }, h('button', { className: 'primary' }, 'Change to weigh-in'), h('button', { type: 'button', className: 'link', onclick: () => { d.count = null; d.dirty = d.touched.size > 0; delete d.errors.count; render(); $('wasCount').focus(); } }, 'Cancel'))];
   }
   function render() {
     const id = body.contains(document.activeElement) ? document.activeElement.id : null, counting = d.count !== null;
@@ -258,27 +258,30 @@ export function entryDialog(ctx) {
   $('entryForm').addEventListener('submit', ev => {
     ev.preventDefault();
     if (saving) return;
-    const draft = d, { id, old, type } = d;
+    const { id, old, type } = d;
     if (d.count !== null) {
       const n = M.parseNum(d.count);
       if (n === null || n < 0) { d.errors.count = 'Enter the weight in kg, 0 or more.'; return showErrors(); }
-      return run({ id, message: 'Change adjustment to weigh-in', make: cur => { if (!cur) throw gone(); if (!same(cur, old) && !same(cur, draft.sent)) throw changed(); return draft.sent = { ...cur, type: 'weigh', kg: n, note: '' }; } }, rec => ctx.toast('Changed to a weigh-in.', { rec }), 'Press Change to weigh-in again.');
+      return run({ id, message: 'Change adjustment to weigh-in', make: (cur, retry) => { if (!cur) throw gone(); if (!same(cur, old) && !retry) throw changed(); return { ...cur, type: 'weigh', kg: n, note: '' }; } }, rec => ctx.toast('Changed to a weigh-in.', { rec }), 'Press Change to weigh-in again.');
     }
     const { e, errors } = read();
     if (Object.keys(errors).length) { d.errors = errors; return showErrors(); }
     const what = describe(e) + (e.type === 'cups' ? ', ' + eur(e.amount) : e.type === 'purchase' ? ', ' + eur(e.paid) : ['expense', 'income'].includes(e.type) ? ', ' + eur(e.amount) : ', ' + kg(Math.abs(e.kg)));
-    if (old) run({ id, message: 'Edit ' + type, make: cur => { if (!cur) throw gone(); if (!same(cur, old) && !same(cur, draft.sent)) throw changed(); return draft.sent = { ...cur, ...e, id }; } }, rec => ctx.toast(`Changed: ${what}.`, { rec }));
-    else run({ id, add: true, message: 'Add ' + type, make: () => draft.sent = { id, ...e } }, rec => ctx.toast(`Added: ${what}.`, { rec, link: ['Add another', '#/add/' + type] }), 'Press Save again: it will not be added twice.');
+    if (old) run({ id, message: 'Edit ' + type, make: (cur, retry) => { if (!cur) throw gone(); if (!same(cur, old) && !retry) throw changed(); return { ...cur, ...e, id }; } }, rec => ctx.toast(`Changed: ${what}.`, { rec }));
+    else run({ id, add: true, message: 'Add ' + type, make: (cur, retry) => { if (cur && !retry) throw changed(); return { id, ...e }; } }, rec => ctx.toast(`Added: ${what}.`, { rec, link: ['Add another', '#/add/' + type] }), 'Press Save again: it will not be added twice.');
   });
   $('entryClose').addEventListener('click', () => { if (!saving) ctx.close(); });
   dlg.addEventListener('cancel', ev => { ev.preventDefault(); if (!saving) ctx.close(); });
-  dlg.addEventListener('close', () => ctx.closed());
+  // The close event comes late: skip it when the page closed the dialog itself.
+  let own = false;
+  dlg.addEventListener('close', () => { if (own) own = false; else ctx.closed(); });
 
   return {
     open,
-    hide: () => { if (dlg.open) dlg.close(); },
+    hide: () => { if (dlg.open) { own = true; dlg.close(); } },
     isOpen: () => dlg.open,
     editing: () => dlg.open && !!d.old,
+    receipt: () => receipt(),
     dirty: () => saving || [...drafts.values()].some(x => x.dirty && (!x.old || data().entries.some(e => e.id === x.id))),
     // Other changes were saved or undone while an edit is open.
     refresh() { if (dlg.open && d.old && !saving) { const next = rebase(d); if (next !== d) { d = next; render(); } } },
