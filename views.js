@@ -131,7 +131,7 @@ export function beans(ctx) {
   return [h1('Beans'),
     h('div', { className: 'head' }, h('div', {}, h('h2', {}, kg(s.stock) + ' left (estimate)'),
       h('p', { className: 'sub' }, s.stock < 0 ? 'Below zero: a purchase or weigh-in is missing.' : `${cupsLeft(data, s.stock)}. ${s.lastWeigh ? `Weighed ${M.dayText(s.lastWeigh.date)}.` : 'Never weighed.'}`), h('p', {}, addWeigh('Add a weigh-in'))), period(ctx)),
-    h('section', { className: 'surface stack' }, h('div', { className: 'head' }, h('h3', {}, 'Beans in stock'), h('div', { className: 'legend' }, h('span', { className: 'bought' }, 'bought'), h('span', { className: 'weighed' }, 'weighed'))),
+    h('section', { className: 'surface stack' }, h('div', { className: 'head' }, h('h3', {}, 'Beans in stock'), h('div', { className: 'legend' }, pts.some(p => p.bought) && h('span', { className: 'bought' }, 'bought'), pts.some(p => p.weighed) && h('span', { className: 'weighed' }, 'weighed'))),
       timeChart(pts.map(p => ({ t: ms(p.date), y: p.kg, dot: p.weighed ? 2 : p.bought ? 1 : 0, read: `${M.dayText(p.date)}: ${kg(p.kg)}${p.bought ? `, bought ${+p.bought.toFixed(2)} kg` : ''}${p.weighed ? ', weighed' : ''}` })),
         { title: pts.length ? `Beans in stock, ${M.dayText(pts[0].date)} to ${M.dayText(pts.at(-1).date)}, now ${kg(pts.at(-1).kg)}` : '', fmt: (v, d) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + ' kg', onAll: showAll(ctx) }),
       h('p', { className: 'sub' }, 'Estimate by month drunk. Below zero means something was recorded late or miscounted.'),
