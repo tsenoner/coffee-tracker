@@ -35,9 +35,9 @@ export function avgPerKg(d) {
 
 // Cups spread evenly over the months they cover.
 export function cupsByPayerMonth(d) {
-  const out = {};
+  const out = Object.create(null);
   for (const e of of(d, 'cups')) for (const m of e.months)
-    (out[e.payer] ??= {})[m] = (out[e.payer][m] || 0) + cupsOf(e) / e.months.length;
+    (out[e.payer] ??= Object.create(null))[m] = (out[e.payer][m] || 0) + cupsOf(e) / e.months.length;
   return out;
 }
 
@@ -82,7 +82,7 @@ export function summary(d, today) {
   const cups = of(d, 'cups'), paid = cups.filter(e => e.paid_on), avg = avgPerKg(d);
   const cupMoney = sum(cups, e => e.amount), cupCount = sum(cups, cupsOf);
   const spentBeans = sum(of(d, 'purchase'), e => e.paid), income = sum(of(d, 'income'), e => e.amount);
-  const cat = {};
+  const cat = Object.create(null);
   for (const e of of(d, 'expense')) cat[e.category] = (cat[e.category] || 0) + e.amount;
   const expenses = sum(Object.values(cat), x => x);
   const s = stockSeries(d, today), pts = s.points.filter(p => p.date <= today);

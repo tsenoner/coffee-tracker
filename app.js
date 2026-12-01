@@ -14,42 +14,58 @@ const clone = x => x == null ? null : structuredClone(x), same = (a, b) => JSON.
 const stale = m => Object.assign(new Error(m), { stale: true });
 
 // ---------- messages ----------
-function say(text) { $('status').textContent = ''; requestAnimationFrame(() => { $('status').textContent = text; }); }
+function say(text) {
+  const go = () => { $('status').textContent = ''; setTimeout(() => { $('status').textContent = text; }, 50); };
+  // Nothing outside an open dialog is announced, so wait for it to close.
+  if ($('entry').open) $('entry').addEventListener('close', go, { once: true }); else go();
+}
+// Focus must not fall back to the page top when its element disappears.
+function refocus() { if (document.activeElement === document.body && !$('entry').open) $('h1')?.focus({ preventScroll: true }); }
 function alertMsg(text) { $('alert').firstElementChild.textContent = text; $('alert').hidden = !text; }
 const hideToast = () => { $('toast').hidden = true; };
 function toast(text, { rec, link } = {}) {
   $('toast').replaceChildren(...[h('p', {}, text),
     rec && h('button', { type: 'button', onclick: () => undo(rec) }, 'Undo'),
     link && h('a', { href: link[1], onclick: hideToast }, link[0]),
-    h('button', { type: 'button', onclick: hideToast }, 'Dismiss')].filter(Boolean));
+    h('button', { type: 'button', onclick: () => { hideToast(); $('h1')?.focus({ preventScroll: true }); } }, 'Dismiss')].filter(Boolean));
   $('toast').hidden = false; say(text);
 }
 
 // ---------- saving ----------
 // make(current) returns the new entry, or null to delete it. It can run more than once.
+// Saves that GitHub did not answer, with the state from before the first attempt.
+const unanswered = new Map();
 async function commit({ id, add, message, make }) {
   if (state.busy) return { ok: false, message: 'Another change is still being saved.' };
   state.busy = true;
-  const local = state.data.entries.find(e => e.id === id), knew = new Set(state.data.payers);
+  const retry = unanswered.has(id), at = state.data.entries.findIndex(e => e.id === id);
+  const first = unanswered.get(id) || { local: clone(state.data.entries[at]), index: at, knew: new Set(state.data.payers) };
   let rec;
+  const settle = data => { state.data = data; unanswered.delete(id); refresh(); return { ok: true, rec }; };
   try {
-    state.data = await state.store.save(d => {
-      const i = d.entries.findIndex(e => e.id === id), cur = i < 0 ? null : d.entries[i], next = make(clone(cur));
-      // After an unanswered save, the stored entry may already be the new one.
-      rec = { id, before: add ? null : clone(!cur || same(cur, next) ? local : cur), after: clone(next), index: i < 0 ? state.data.entries.indexOf(local) : i, payer: null };
+    return settle(await state.store.save(d => {
+      const i = d.entries.findIndex(e => e.id === id), cur = i < 0 ? null : d.entries[i], next = make(clone(cur), retry);
+      rec = { id, before: add ? null : clone(retry ? first.local : cur || first.local), after: null, index: i < 0 || retry ? first.index : i, payer: null };
+      if (next?.type === 'cups' && !d.payers.includes(next.payer)) {
+        const known = d.payers.find(p => p.toLowerCase() === next.payer.toLowerCase());
+        if (known) next.payer = known; else { d.payers.push(next.payer); rec.payer = next.payer; }
+      } else if (retry && next?.type === 'cups' && !first.knew.has(next.payer)) rec.payer = next.payer;
       if (next) { if (cur) d.entries[i] = next; else d.entries.push(next); } else if (cur) d.entries.splice(i, 1);
-      if (next?.type === 'cups') {
-        if (!d.payers.includes(next.payer)) d.payers.push(next.payer);
-        if (!knew.has(next.payer)) rec.payer = next.payer;
-      }
-    }, message);
-    render();
-    return { ok: true, rec };
+      // A corrected name must not leave the unanswered one behind.
+      if (retry && cur?.payer && !first.knew.has(cur.payer) && !d.entries.some(e => e.payer === cur.payer)) d.payers = d.payers.filter(p => p !== cur.payer);
+      rec.after = clone(next);
+    }, message));
   } catch (e) {
-    if (e.stale) try { state.data = await state.store.load(); render(); } catch { /* the first error is the one to show */ }
-    return { ok: false, message: e.message, uncertain: e.uncertain, expired: e.status === 401 };
+    if (e.uncertain) unanswered.set(id, first); else if (e.stale) unanswered.delete(id);
+    if (e.stale || e.uncertain) try {
+      const data = await state.store.load();
+      if (e.uncertain && same(data.entries.find(x => x.id === id), rec.after)) return settle(data);
+      state.data = data; refresh();
+    } catch { /* the first error is the one to show */ }
+    return { ok: false, message: e.message, uncertain: e.uncertain, stale: e.stale, expired: e.status === 401 };
   } finally { state.busy = false; }
 }
+const refresh = () => { render(); dialog.refresh(); };
 async function undo(rec) {
   if (state.busy) return;
   state.busy = true; alertMsg('');
@@ -64,7 +80,7 @@ async function undo(rec) {
       }
       if (rec.payer && !d.entries.some(e => e.payer === rec.payer)) d.payers = d.payers.filter(p => p !== rec.payer);
     }, 'Undo');
-    render(); toast('Undone.');
+    refresh(); toast('Undone.'); refocus();
   } catch (e) { alertMsg(e.uncertain ? 'GitHub did not answer. The undo may have been saved. Press Undo again.' : e.message + (e.stale ? '' : ' Nothing was undone.')); }
   finally { state.busy = false; }
 }
@@ -73,8 +89,9 @@ async function markPaid(e) {
   alertMsg(''); say('Saving…');
   const buttons = [...document.querySelectorAll('[data-pay]')], at = buttons.findIndex(b => b.dataset.pay === e.id);
   if (at >= 0) { buttons[at].textContent = 'Saving…'; buttons[at].setAttribute('aria-disabled', 'true'); }
-  const r = await commit({ id: e.id, message: 'Edit cups', make: cur => {
+  const r = await commit({ id: e.id, message: 'Edit cups', make: (cur, retry) => {
     if (!cur) throw stale('That entry was deleted elsewhere.');
+    if (cur.paid_on && retry) return cur;
     if (cur.paid_on) throw stale('It was already marked paid.');
     return { ...cur, paid_on: today() };
   } });
@@ -86,19 +103,24 @@ async function markPaid(e) {
 }
 
 // ---------- views and routes ----------
-const ctx = { state, today, commit, toast, markPaid, render, close: closeDialog, closed, switchType,
+const ctx = { state, today, commit, pending: id => unanswered.has(id), toast, markPaid, render, close: closeDialog, closed, switchType,
   setFilter(f) { state.filter = f; history.replaceState(null, '', f === 'all' ? '#/entries' : '#/entries?show=' + f); } };
 const dialog = entryDialog(ctx);
 const scrolls = {};
-let openedInApp = false, opener = null;
+let openedInApp = false, opener = null, closing = false, leaving = false;
 
 function render() {
   if (!state.view) return;
-  const y = scrollY, id = $('view').contains(document.activeElement) ? document.activeElement.id : '';
-  const at = id === 'q' ? document.activeElement.selectionStart : null;
+  const y = scrollY, el = $('view').contains(document.activeElement) ? document.activeElement : null, id = el?.id;
+  const at = id === 'q' ? el.selectionStart : null, href = el?.getAttribute('href'), pay = el?.dataset.pay;
+  const opened = [...$('view').querySelectorAll('details')].map(x => x.open), sameView = $('view').dataset.view === state.view;
   $('view').replaceChildren(...VIEWS[state.view](ctx));
+  if (sameView) [...$('view').querySelectorAll('details')].forEach((x, i) => { x.open = !!opened[i]; });
+  $('view').dataset.view = state.view;
   scrollTo(0, y);
-  if (id && $(id)) { $(id).focus({ preventScroll: true }); if (at !== null) $(id).setSelectionRange(at, at); }
+  const to = id ? $(id) : href || pay ? [...$('view').querySelectorAll('a,button')].find(x => href ? x.getAttribute('href') === href : x.dataset.pay === pay) : null;
+  to?.focus({ preventScroll: true });
+  if (to && at !== null) to.setSelectionRange(at, at);
 }
 function parse() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?'), [a, b] = path.split('/');
@@ -118,12 +140,13 @@ function showView(view) {
   scrollTo(0, scrolls[view] || 0);
 }
 function route(ev) {
+  closing = false; history.scrollRestoration = 'manual';
   if (!state.data) return;
   const r = parse();
   $('menu').open = false;
   if (r.dialog) {
     if (!state.view) showView('overview');
-    if (!dialog.isOpen()) { openedInApp = !!ev; opener = location.hash; hideToast(); }
+    if (!dialog.isOpen()) { openedInApp = !!ev; opener = location.hash; }
     if (!dialog.open(r.dialog, r.arg)) { location.replace('#/entries'); return alertMsg('That entry no longer exists.'); }
     document.title = (r.dialog === 'add' ? 'Add' : 'Edit') + ' entry · Coffee';
     return;
@@ -136,7 +159,7 @@ function route(ev) {
   if (r.view !== state.view) showView(r.view); else if (refilter) render();
   if (wasOpen) ([...document.links].find(a => a.getAttribute('href') === opener && a.getClientRects().length) || $('h1'))?.focus({ preventScroll: true });
 }
-function closeDialog() { if (openedInApp) history.back(); else location.replace('#/'); }
+function closeDialog() { if (closing) return; closing = true; if (openedInApp) history.back(); else location.replace('#/'); }
 // The browser may close the dialog by itself; the address must follow.
 function closed() { if (parse().dialog) closeDialog(); }
 function switchType(t) { history.replaceState(null, '', '#/add/' + t); route(true); }
@@ -151,7 +174,7 @@ function newDay() {
   if (!dialog.isOpen() && document.activeElement?.id === 'q') return;
   dialog.newDay(state.drawn, now);
   state.drawn = now;
-  if (!dialog.isOpen()) render();
+  render();
 }
 for (const [t, ev] of [[window, 'focus'], [window, 'pageshow'], [document, 'visibilitychange']]) t.addEventListener(ev, newDay);
 setInterval(newDay, 60000);
@@ -163,15 +186,19 @@ async function open(store, where, sample) {
   state.data = await store.load(); state.store = store; state.drawn = today();
   $('unlock').hidden = $('opening').hidden = true;
   $('nav').hidden = $('menu').hidden = false; $('sample').hidden = !sample; $('where').textContent = where;
-  route();
+  route(); refocus();
 }
-function unlockForm(message, retry) {
+function unlockForm(message, retry, field) {
+  for (const id of ['repo', 'token']) if (id === field) { $(id).setAttribute('aria-invalid', 'true'); $(id).setAttribute('aria-describedby', 'unlockErr'); } else { $(id).removeAttribute('aria-invalid'); $(id).removeAttribute('aria-describedby'); }
   $('unlock').hidden = false; $('opening').hidden = true;
   $('unlockErr').textContent = message || ''; $('unlockErr').hidden = !message; $('retry').hidden = !retry;
 }
-const lock = () => { forget(); history.replaceState(null, '', location.pathname); location.reload(); };
-addEventListener('beforeunload', ev => { if (dialog.dirty()) ev.preventDefault(); });
-for (const id of ['lock', 'leaveSample']) $(id).addEventListener('click', lock);
+function leave() { leaving = true; history.replaceState(null, '', location.pathname); location.reload(); }
+addEventListener('beforeunload', ev => { if (!leaving && dialog.dirty()) ev.preventDefault(); });
+$('lock').addEventListener('click', () => { if (dialog.dirty() && !confirm('Lock and discard the unsaved draft?')) return; forget(); leave(); });
+$('leaveSample').addEventListener('click', leave);
+// A link to a filtered list starts with an empty search.
+document.addEventListener('click', ev => { if (ev.target.closest('a[href*="?show="]')) state.query = ''; });
 $('retry').addEventListener('click', () => location.reload());
 $('demo').addEventListener('click', () => open(new DemoStore(demoData()), 'Sample data', true));
 $('alert').querySelector('button').addEventListener('click', () => alertMsg(''));
@@ -191,14 +218,14 @@ $('unlockForm').addEventListener('submit', async ev => {
   ev.preventDefault();
   const c = { repo: $('repo').value.trim(), token: $('token').value.trim() }, btn = $('openBtn');
   if (btn.getAttribute('aria-disabled') === 'true') return;
-  if (!/^[\w.-]+\/[\w.-]+$/.test(c.repo)) { unlockForm('Write the repo as owner/name.'); return $('repo').focus(); }
-  if (!c.token) { unlockForm('Paste the token.'); return $('token').focus(); }
-  btn.textContent = 'Opening…'; btn.setAttribute('aria-disabled', 'true');
+  if (!/^[\w.-]+\/[\w.-]+$/.test(c.repo)) { unlockForm('Write the repo as owner/name.', false, 'repo'); return $('repo').focus(); }
+  if (!c.token) { unlockForm('Paste the token.', false, 'token'); return $('token').focus(); }
+  btn.textContent = 'Opening…'; btn.setAttribute('aria-disabled', 'true'); $('demo').disabled = true;
   try {
     await open(new GitHubStore(c), c.repo, false);
     $('token').value = ''; forget(); ($('remember').checked ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(c));
   } catch (e) { unlockForm(e.message); }
-  btn.textContent = 'Open'; btn.removeAttribute('aria-disabled');
+  btn.textContent = 'Open'; btn.removeAttribute('aria-disabled'); $('demo').disabled = false;
 });
 $('repo').value = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] + '/coffee-data' : '';
 const c = saved();

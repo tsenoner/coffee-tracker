@@ -52,15 +52,26 @@ export function timeChart(points, { title, fmt, line = true, onAll }) {
     const W = plot.clientWidth, H = plot.clientHeight;
     if (!W || W === drawn) return;
     drawn = W;
+    // Reserve the tallest readout, so the plot does not move while reading values.
+    read.style.minHeight = ''; let tall = 0;
+    const longest = [...points].sort((a, b) => b.read.length - a.read.length).slice(0, 8);
+    for (const p of longest) { read.textContent = p.read; tall = Math.max(tall, read.offsetHeight); }
+    read.textContent = last.read; read.style.minHeight = tall + 'px';
     const ys = points.map(p => p.y), top = Math.max(0, ...ys), low = Math.min(0, ...ys),
       tk = ticks(low > -0.03 * top ? 0 : low, top), lo = tk[0], hi = tk[tk.length - 1];
-    const L = 8 + 7 * Math.max(...tk.map(v => fmt(v).length)), R = 10, T = 10, B = 26;
+    const dec = [0, 1, 2, 3].find(d => tk.every(v => Math.abs(+v.toFixed(d) - v) < 1e-9)) ?? 3;
+    const L = 8 + 7 * Math.max(...tk.map(v => fmt(v, dec).length)), R = 10, T = 10, B = 26;
     const t0 = points[0].t, t1 = last.t;
     const X = t => t1 === t0 ? (L + W - R) / 2 : L + (t - t0) / (t1 - t0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': title });
-    for (const v of tk) svg.append(s('line', { class: v === 0 ? 'zero' : 'g', x1: L, x2: W - R, y1: Y(v), y2: Y(v) }), s('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end' }, fmt(v)));
+    for (const v of tk) svg.append(s('line', { class: v === 0 ? 'zero' : 'g', x1: L, x2: W - R, y1: Y(v), y2: Y(v) }), s('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end' }, fmt(v, dec)));
     const xs = t1 === t0 ? [t0] : monthStarts(t0, t1, W < 480 ? 3 : 5);
-    for (const t of xs) { const x = X(t); svg.append(s('text', { x, y: H - 6, 'text-anchor': x < L + 30 ? 'start' : x > W - R - 30 ? 'end' : 'middle' }, label(t))); }
+    let free = Infinity; // labels are placed from the last one back, skipping any that would touch
+    for (const t of [...new Set([t0, ...xs])].reverse()) {
+      const x = X(t), w = 58, a = x < L + w / 2 ? 'start' : x > W - R - w / 2 ? 'end' : 'middle', left = a === 'start' ? x : a === 'end' ? x - w : x - w / 2;
+      if (left + w + 8 > free) continue;
+      free = left; svg.append(s('text', { x, y: H - 6, 'text-anchor': a }, label(t)));
+    }
     if (line && points.length > 1) svg.append(s('path', { class: 'l', d: points.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join('') }));
     for (const p of points) {
       const x = X(p.t), y = Y(p.y);

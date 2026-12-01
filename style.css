@@ -31,6 +31,8 @@ main:focus,[tabindex="-1"]:focus{outline:none}
 /* Controls */
 input,select,button{font:inherit;color:inherit}
 input:not([type=checkbox],[type=radio]),select{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--field);border-radius:8px;background:var(--surface)}
+select{-webkit-appearance:none;appearance:none;padding-right:36px!important;background-image:linear-gradient(45deg,transparent 50%,var(--ink2) 50%),linear-gradient(-45deg,transparent 50%,var(--ink2) 50%);background-position:right 19px center,right 13px center;background-size:6px 6px;background-repeat:no-repeat}
+input::placeholder{color:var(--ink2);opacity:1}
 input[type=date]{-webkit-appearance:none;appearance:none}
 button{cursor:pointer;min-height:44px;border:0;border-radius:8px;background:none;padding:8px 12px}
 .primary{min-height:48px;padding:8px 20px;background:var(--fill);color:var(--on-fill);font-weight:600}
@@ -71,8 +73,8 @@ summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--accent);width:
 #sample .link{padding-left:0}
 .hero .more{margin-bottom:-12px}
 #alert{display:flex;gap:16px;align-items:center;justify-content:space-between;color:var(--bad);background:var(--bad-bg);border-radius:14px;margin-block:8px}
-nav{position:fixed;z-index:10;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;font-size:.75rem;color:var(--ink2);text-decoration:none;border-top:3px solid transparent}
+nav{position:fixed;z-index:10;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;font-size:min(.75rem,14px);color:var(--ink2);text-decoration:none;border-top:3px solid transparent}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 nav a[aria-current]{color:var(--accent);font-weight:600;border-top-color:var(--accent)}
 nav .add{margin:6px;min-height:52px;border:0;border-radius:14px;background:var(--fill);color:var(--on-fill);font-weight:600}
@@ -95,18 +97,19 @@ main{padding-block:8px var(--foot)}
 .check input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
 .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:8px}
 .head .num{font-weight:600}
+.head>.more{margin-block:-10px}
 .stack>*+*{margin-top:16px}
 .stack>.head{margin-bottom:0}
-.top{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.top{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .hero{grid-column:1/-1;background:var(--hero);color:var(--hero2);border-radius:20px;padding:20px}
 .hero .say{font-size:1rem}
-.hero b{display:block;font:600 2.75rem/1.15 var(--display);color:var(--hero-ink);font-variant-numeric:tabular-nums}
+.hero b{display:block;font:600 min(2.75rem,14vw)/1.15 var(--display);overflow-wrap:anywhere;color:var(--hero-ink);font-variant-numeric:tabular-nums}
 .hero .sub{color:var(--hero2)}
 .hero a{color:var(--crema)}
 .hero a:focus-visible,#toast :focus-visible{outline-color:var(--crema)}
 .tile{display:block;padding:16px;background:var(--surface);border-radius:14px;color:inherit;text-decoration:none}
 .tile:hover{background:var(--sunk)}
-.tile b{display:block;font:600 1.625rem/1.25 var(--display);font-variant-numeric:tabular-nums}
+.tile b{display:block;white-space:nowrap;font:600 min(1.625rem,7vw)/1.25 var(--display);font-variant-numeric:tabular-nums}
 .tile .sub{display:block}
 .list>li{display:flex;align-items:center;gap:8px;padding:0 16px}
 .list>li+li{border-top:1px solid var(--line)}
@@ -129,9 +132,9 @@ dl{margin:0}
 .track{grid-column:1/-1;height:10px;border-radius:5px;background:var(--sunk)}
 .track>div{height:100%;min-width:4px;border-radius:5px;background:var(--s1)}
 .spend .total{font-weight:600;border-top:2px solid var(--field)}
-.period{display:flex;align-items:center;gap:12px}
+.period{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .period label{font-weight:400;font-size:.875rem;color:var(--ink2)}
-.period select{width:auto}
+.period select{width:auto;max-width:100%;min-width:0}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.875rem}
 caption{text-align:left;padding-bottom:8px;color:var(--ink2)}
@@ -166,7 +169,7 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 /* Dialog and toast */
 dialog{padding:0;border:0;color:inherit;background:var(--surface);width:100vw;max-width:none;height:100dvh;max-height:none;margin:0}
 dialog::backdrop{background:rgb(20 12 8/.5)}
-#entryForm{height:100%;display:grid;grid-template:"close title save" auto "receipt receipt receipt" auto "body body body" minmax(0,1fr)/auto 1fr auto;align-items:center}
+#entryForm{height:100%;display:grid;grid-template:"close title save" auto "receipt receipt receipt" auto "body body body" minmax(0,1fr)/auto 1fr auto;align-items:center;column-gap:8px}
 #entryTitle{grid-area:title;text-align:center;outline:none;font-size:1.125rem}
 #entryClose{grid-area:close;margin-left:12px}
 #entrySave{grid-area:save;margin:8px 12px 8px 0;min-height:44px;padding-inline:16px}
@@ -182,20 +185,21 @@ dialog::backdrop{background:rgb(20 12 8/.5)}
 #toast{position:fixed;z-index:15;left:16px;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));max-width:560px;margin-inline:auto;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:8px 8px 8px 16px;border-radius:14px;background:var(--hero);color:var(--hero-ink);box-shadow:0 8px 28px rgb(20 12 8/.35)}
 #toast p{flex:1 1 200px;padding:6px 0;overflow-wrap:anywhere}
 #toast button,#toast a{color:var(--crema);padding:10px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+html:has(#toast:not([hidden])){scroll-padding-bottom:calc(var(--foot) + 120px)}
 html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + 120px)}
 
-@media(min-width:640px){
+@media(min-width:40em){
   :root{--foot:48px}
   html{scroll-padding-top:80px}
   .bar,main,#sample,#alert{padding-inline:24px}
   header{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
-  .bar{min-height:64px;gap:24px}
+  .bar{min-height:64px;gap:0 24px;flex-wrap:wrap}
   .brand{margin:0}
-  nav{position:static;flex:1;display:flex;align-items:center;gap:4px;background:none;border:0;padding:0}
-  nav a{min-height:44px;padding:0 12px;font-size:1rem;border:0;border-bottom:3px solid transparent;border-top:3px solid transparent}
+  nav{position:static;flex:1;min-width:0;flex-wrap:wrap;display:flex;align-items:center;gap:4px;background:none;border:0;padding:0}
+  nav a{min-height:44px;padding:0 10px;font-size:1rem;border:0;border-bottom:3px solid transparent;border-top:3px solid transparent}
   nav a[aria-current]{border-top-color:transparent;border-bottom-color:var(--accent)}
   nav svg{display:none}
-  nav .add{margin:0 0 0 auto;min-height:48px;padding:0 20px;border-radius:8px}
+  nav .add{margin:0 0 0 auto;min-height:48px;padding:0 16px;border-radius:8px;white-space:nowrap}
   nav .wide{display:inline}
   main{padding-top:24px}
   .surface{padding:24px}
@@ -209,11 +213,11 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + 120px)}
   #entryClose{margin:0 20px 0 0}
   #entryBody{padding:4px 24px 32px;border-bottom:1px solid var(--line)}
   #receipt{border:0;padding:16px 12px 16px 24px;align-self:stretch}
-  #entrySave{margin:0;border-radius:8px;margin-right:24px;min-height:48px}
+  #entrySave{margin:12px 24px 12px 0;border-radius:8px;min-height:48px}
   #toast{bottom:24px}
 }
-@media(min-width:900px){
-  .top{grid-template-columns:2fr 1fr 1fr}
+@media(min-width:56.25em){
+  .top{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
   .hero{grid-column:auto}
   .hero b{font-size:3.5rem}
   .tile{display:flex;flex-direction:column;padding:24px}
@@ -221,11 +225,20 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + 120px)}
   .entries .list a{grid-template-columns:minmax(0,2fr) minmax(0,3fr) 120px;align-items:baseline}
   .entries .list .d{grid-column:2;grid-row:1}
 }
-@media(max-width:339px){.top{grid-template-columns:1fr}.pair{grid-template-columns:1fr}}
+@media(max-width:24.9em){th,td{padding-inline:5px}}
+@media(max-width:39.99em){
+  .list>li:has(.quiet){position:relative}
+  .list>li:has(.quiet) .d{padding-right:116px;min-height:52px}
+  .list>li .quiet{position:absolute;right:16px;bottom:8px}
+}
+@media(max-width:21.2em){.top{grid-template-columns:minmax(0,1fr)}.pair{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:in .12s ease-out}@keyframes in{from{opacity:0}}}
 @media(forced-colors:active){
   .surface,.list,.hero,.tile,.empty,#toast,.add{border:1px solid CanvasText}
   .chip :checked+span{outline:2px solid Highlight}
+  select{appearance:auto}
+  nav a:not(.add){border-color:Canvas}
+  nav a[aria-current]{border-top-color:Highlight;border-bottom-color:Highlight}
   .track>div,.plot .d1,.plot .d2{forced-color-adjust:none;background:CanvasText;fill:CanvasText}
   .plot .l{stroke:CanvasText}
 }
