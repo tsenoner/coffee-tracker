@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id), KEY = 'coffee-tracker';
 const eur = v => (v < -0.004 ? '−' : '') + '€' + Math.abs(v).toFixed(2), eur0 = v => (v < 0 ? '−' : '') + '€' + Math.abs(v).toFixed(0), kg = v => v.toFixed(2) + ' kg';
 const ms = d => Date.parse(d + 'T00:00:00Z');
 const today = () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-const thisMonth = () => today().slice(0, 7), lastMonth = () => { const [y, m] = thisMonth().split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); };
+const thisMonth = () => today().slice(0, 7), lastMonth = () => M.prevMonth(thisMonth());
 const NAMES = { cups: 'Cups', purchase: 'Beans bought', expense: 'Other cost', income: 'Other income', weigh: 'Weigh-in', adjust: 'Known use' };
 const HINTS = {
   cups: 'Pick the month the coffee was drunk. Leave "paid on" empty if it is still owed.',
@@ -14,7 +14,7 @@ const HINTS = {
   expense: 'Filters, equipment and so on.', income: 'Donations and other money in.',
   weigh: 'Weigh all beans at the end of the day, including any bought that day. This replaces the estimated stock.',
   adjust: 'Beans used for something known, such as an event. Use a minus sign to remove them.' };
-let store, data, type = 'cups', editing = null, busy = false;
+let store, data, type = 'cups', editing = null, busy = false, drawn = null;
 
 function msg(text, err) { const m = $('msg'); m.textContent = text; m.className = err ? 'err' : ''; m.hidden = false; clearTimeout(msg.t); msg.t = setTimeout(() => { m.hidden = true; }, err ? 8000 : 3000); }
 const saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY)); } catch { return null; } };
@@ -34,6 +34,7 @@ async function save(change, message, done) {
 
 // ---------- entry form ----------
 function form() {
+  drawn = today();
   $('tabs').replaceChildren(...M.TYPES.map(t => h('button', { type: 'button', 'aria-pressed': String(t === type), onclick: () => { type = t; editing = null; form(); } }, NAMES[t])));
   const e = editing || {}, field = (id, label, props = {}, cls) => h('label', { className: cls || '' }, label, h('input', { id: 'f_' + id, ...props }));
   const num = (id, label, v) => field(id, label, { inputMode: 'decimal', autocomplete: 'off', value: v ?? '' });
@@ -61,6 +62,16 @@ function form() {
   f.push(field('note', 'Note', { value: e.note || '', autocomplete: 'off' }, 'wide'), h('button', { className: 'primary' }, editing ? 'Save change' : 'Add'));
   if (editing) f.push(h('button', { type: 'button', onclick: () => { editing = null; form(); } }, 'Cancel'));
   $('entry').replaceChildren(...f, h('p', { className: 'muted hint' }, HINTS[type]));
+}
+// A page left open overnight still holds yesterday's defaults.
+function newDay() {
+  const now = today(); if (!data || editing || busy || now === drawn) return;
+  const ids = ['date', 'paid_on', 'from', 'to'].filter(id => $('f_' + id));
+  const next = M.rollDefaults(Object.fromEntries(ids.map(id => [id, $('f_' + id).value])), drawn, now);
+  for (const id of ['from', 'to']) if ($('f_' + id)) for (let m = M.nextMonth(drawn.slice(0, 7)); m <= thisMonth(); m = M.nextMonth(m)) $('f_' + id).prepend(h('option', { value: m }, m));
+  for (const id in next) $('f_' + id).value = next[id];
+  drawn = now; render();
+  if (Object.keys(next).length) msg('New day: the form dates were updated.');
 }
 function read() {
   const v = id => $('f_' + id)?.value.trim() ?? '', n = id => M.parseNum(v(id)) ?? NaN, e = { type, note: v('note') };
@@ -142,6 +153,8 @@ function toCount(e) {
 
 // ---------- wiring ----------
 $('kind').append(h('option', { value: '' }, 'all'), ...M.TYPES.map(t => h('option', { value: t }, NAMES[t])));
+for (const [t, ev] of [[window, 'focus'], [window, 'pageshow'], [document, 'visibilitychange']]) t.addEventListener(ev, newDay);
+setInterval(newDay, 60000);
 $('kind').addEventListener('change', render); $('range').addEventListener('change', render);
 $('lock').addEventListener('click', () => { forget(); location.reload(); });
 $('demo').addEventListener('click', () => open(new DemoStore(demoData()), 'sample data, not saved'));

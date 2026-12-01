@@ -24,3 +24,13 @@ test('store retries on conflict and re-applies the change', async () => {
   const d = await new GitHubStore({ repo: 'a/b', token: 't' }).save(x => x.entries.push('mine'), 'm');
   assert.deepEqual(d.entries, ['other', 'mine']); assert.equal(sent.sha, 's1'); assert.equal(JSON.parse(Buffer.from(sent.content, 'base64')).n, 'ü');
 });
+
+test('a new day moves only dates that still hold the old default', () => {
+  const roll = v => M.rollDefaults(v, '2026-11-30', '2026-12-01');
+  assert.deepEqual(roll({ paid_on: '2026-11-30', from: '2026-10', to: '2026-10' }), { paid_on: '2026-12-01', from: '2026-11', to: '2026-11' });
+  assert.deepEqual(roll({ date: '2026-11-30' }), { date: '2026-12-01' });
+  assert.deepEqual(roll({ paid_on: '', from: '2026-09', to: '2026-10' }), {});
+  assert.deepEqual(roll({ date: '2026-11-12' }), {});
+  assert.deepEqual(M.rollDefaults({ from: '2026-11', to: '2026-11' }, '2026-12-31', '2027-01-01'), { from: '2026-12', to: '2026-12' });
+  assert.deepEqual(M.rollDefaults({ paid_on: '2026-12-01', from: '2026-11', to: '2026-11' }, '2026-12-01', '2026-12-02'), { paid_on: '2026-12-02' });
+});

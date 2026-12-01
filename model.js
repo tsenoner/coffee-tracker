@@ -5,6 +5,14 @@ const utc = iso => Date.parse(iso + 'T00:00:00Z');
 const iso = t => new Date(t).toISOString().slice(0, 10);
 export const monthEnd = m => { const [y, k] = m.split('-').map(Number); return iso(Date.UTC(y, k, 0)); };
 export const nextMonth = m => { const [y, k] = m.split('-').map(Number); return iso(Date.UTC(y, k, 1)).slice(0, 7); };
+export const prevMonth = m => { const [y, k] = m.split('-').map(Number); return iso(Date.UTC(y, k - 2, 1)).slice(0, 7); };
+// Form defaults after the day changes: only values still at the old default move.
+export function rollDefaults(v, was, now) {
+  const out = {}, oldM = prevMonth(was.slice(0, 7)), newM = prevMonth(now.slice(0, 7));
+  for (const k of ['date', 'paid_on']) if (v[k] === was && was !== now) out[k] = now;
+  if (oldM !== newM && v.from === oldM && v.to === oldM) out.from = out.to = newM;
+  return out;
+}
 export const round2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
 export const cupsOf = e => e.amount / e.price;
 export const listPrice = p => p.paid + (p.discount || 0);
