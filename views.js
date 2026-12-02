@@ -106,13 +106,14 @@ function cupsTable(ctx, f) {
   const total = p => sum(months, m => by[p][m] || 0), payers = Object.keys(by).filter(p => total(p)).sort((a, b) => total(b) - total(a));
   const max = Math.max(1, ...payers.flatMap(p => months.map(m => by[p][m] || 0))), n = v => v ? String(Math.round(v)) : '';
   const cell = v => { const s = h('td', {}, n(v)); if (v) s.style.background = `color-mix(in srgb, var(--s1) ${Math.round(4 + v / max * 21)}%, var(--surface))`; return s; };
+  const short = M.shortNames(payers), col = p => h('th', { scope: 'col' }, short[p] === p ? p : [h('abbr', { title: p, 'aria-hidden': 'true' }, short[p]), h('span', { className: 'sr' }, p)]);
   const body = h('tbody'), LIMIT = 12;
   const fill = k => body.replaceChildren(...months.slice(0, k).map(m => h('tr', {}, h('th', { scope: 'row' }, M.monthShort(m)), payers.map(p => cell(by[p][m])), h('td', {}, n(sum(payers, p => by[p][m] || 0))))));
   fill(LIMIT);
   const more = months.length > LIMIT && h('button', { type: 'button', className: 'link', onclick: ev => { fill(months.length); ev.target.remove(); body.rows[LIMIT].cells[0].tabIndex = -1; body.rows[LIMIT].cells[0].focus(); } }, `Show all ${months.length} months`);
   return h('section', { className: 'surface stack' }, h('h3', {}, 'Cups by payer and month'),
     months.length ? h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Cups by payer and month' }, h('table', { className: 'grid-months' }, h('caption', { className: 'sr' }, 'Cups by payer and month, by the month drunk'),
-      h('thead', {}, h('tr', {}, ['Month', ...payers, 'Total'].map(x => h('th', { scope: 'col' }, x)))), body,
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Month'), payers.map(col), h('th', { scope: 'col' }, 'Total'))), body,
       h('tfoot', {}, h('tr', { className: 'total' }, h('th', { scope: 'row' }, 'Total'), payers.map(p => h('td', {}, n(total(p)))), h('td', {}, n(sum(payers, total)))))))
       : h('p', {}, 'Nothing in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')),
     more);

@@ -154,6 +154,16 @@ export function monthsText(ms) {
   return ms.map((m, i) => monthName(m, 'short') + (ms[i + 1] && y(ms[i + 1]) === y(m) ? '' : ' ' + y(m))).join(', ');
 }
 
+// Labels where space is tight: "Michael Heinzinger" becomes "MH". One-word names stay as they are,
+// and a name whose initials clash with another name's label keeps its full name.
+export function shortNames(names) {
+  const ini = n => { const w = n.trim().split(/\s+/); return w.length < 2 ? n : ([...w[0]][0] + [...w[w.length - 1]][0]).toUpperCase(); };
+  const label = Object.fromEntries(names.map(n => [n, ini(n)])), count = {};
+  for (const n of names) count[label[n]] = (count[label[n]] || 0) + 1;
+  for (const n of names) if (count[label[n]] > 1 && label[n] !== n) label[n] = n;
+  return label;
+}
+
 const plain = s => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 // Every word of the query must appear somewhere in the entry.
 export function matches(e, query) {

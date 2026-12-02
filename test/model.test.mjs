@@ -69,3 +69,9 @@ test('an unanswered save is marked uncertain, a refused one is not', async () =>
     assert.equal((await run(() => new Response('', { status: 401 }))).uncertain, false);
   } finally { globalThis.fetch = real; }
 });
+test('short names: initials of first and last name, one-word names unchanged', () => assert.deepEqual(
+  M.shortNames(['Michael Heinzinger', 'Tobias Olenyi', 'Maurice B', 'Gagneurlab', 'Özil  von Ünal']),
+  { 'Michael Heinzinger': 'MH', 'Tobias Olenyi': 'TO', 'Maurice B': 'MB', Gagneurlab: 'Gagneurlab', 'Özil  von Ünal': 'ÖÜ' }));
+test('short names: clashing initials fall back to the full name', () => assert.deepEqual(
+  M.shortNames(['Julius Schlensok', 'Jan Smith', 'IK', 'Ivan Kowalski', 'Elias Kahl']),
+  { 'Julius Schlensok': 'Julius Schlensok', 'Jan Smith': 'Jan Smith', IK: 'IK', 'Ivan Kowalski': 'Ivan Kowalski', 'Elias Kahl': 'EK' }));
