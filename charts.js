@@ -42,11 +42,11 @@ function monthStarts(t0, t1, n) {
 }
 const label = t => new Date(t).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-// points: [{ t (ms), y, read, dot?: 1 circle | 2 diamond }]
-export function timeChart(points, { title, fmt, line = true, onAll }) {
+// points: [{ t (ms), y, read, dot?: 1 circle | 2 diamond }]. rest: the line shown while nobody points at the chart.
+export function timeChart(points, { title, fmt, line = true, onAll, rest }) {
   if (!points.length) return h('div', {}, h('p', {}, 'Nothing in this period. ', onAll && h('button', { type: 'button', className: 'link', onclick: onAll }, 'Show all time')));
-  const last = points[points.length - 1];
-  const read = h('p', { className: 'readout' }, last.read), plot = h('div', { className: 'plot' });
+  const last = points[points.length - 1], idle = rest ?? last.read;
+  const read = h('p', { className: 'readout' }, idle), plot = h('div', { className: 'plot' });
   let drawn = 0;
   const draw = () => {
     const W = plot.clientWidth, H = plot.clientHeight;
@@ -55,8 +55,8 @@ export function timeChart(points, { title, fmt, line = true, onAll }) {
     // Reserve the tallest readout, so the plot does not move while reading values.
     read.style.minHeight = ''; let tall = 0;
     const longest = [...points].sort((a, b) => b.read.length - a.read.length).slice(0, 8);
-    for (const p of longest) { read.textContent = p.read; tall = Math.max(tall, read.offsetHeight); }
-    read.textContent = last.read; read.style.minHeight = tall + 'px';
+    for (const p of [...longest, { read: idle }]) { read.textContent = p.read; tall = Math.max(tall, read.offsetHeight); }
+    read.textContent = idle; read.style.minHeight = tall + 'px';
     const ys = points.map(p => p.y), top = Math.max(0, ...ys), low = Math.min(0, ...ys),
       tk = ticks(low > -0.03 * top ? 0 : low, top), lo = tk[0], hi = tk[tk.length - 1];
     const dec = [0, 1, 2, 3].find(d => tk.every(v => Math.abs(+v.toFixed(d) - v) < 1e-9)) ?? 3;
@@ -86,7 +86,7 @@ export function timeChart(points, { title, fmt, line = true, onAll }) {
       read.textContent = p.read;
     };
     hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
-    hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); read.textContent = last.read; });
+    hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); read.textContent = idle; });
     svg.append(cross, hit); plot.replaceChildren(svg);
   };
   new ResizeObserver(draw).observe(plot);

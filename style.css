@@ -222,7 +222,8 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 .qb-pop>.sub{padding:10px 8px}
 
 /* G: the ledger, who owes, how long the beans last */
-.ledger-cols{display:grid;gap:28px}
+.cols{display:grid;gap:28px}
+.col>*+*{margin-top:28px}
 .ledger>li+li{border-top:1px solid var(--line)}
 .ledger a{display:grid;grid-template-columns:auto 1fr auto;gap:0 12px;align-items:baseline;min-height:52px;padding:8px 0;color:inherit;text-decoration:none}
 .ledger a:hover .t{text-decoration:underline;text-underline-offset:3px}
@@ -303,7 +304,7 @@ html:has(#toast:not([hidden])){scroll-padding-bottom:calc(var(--foot) + var(--to
 html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toast,120px))}
 
 @media(min-width:40em){
-  :root{--foot:48px}
+  :root{--foot:20px}
   html{scroll-padding-top:calc(var(--head,64px) + 16px)}
   .bar,main,#sample,#alert{padding-inline:24px}
   header{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -339,7 +340,7 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   .numbers{grid-template-columns:1.15fr 1fr 1fr 1.4fr}
   .numbers .n{border-top:0}
   .numbers .n+.n{border-left:1px solid var(--line)}
-  .ledger-cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px;align-items:start}
+  .cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px;align-items:start}
   .grid2{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   .ledger a{grid-template-columns:56px minmax(0,190px) minmax(0,1fr) auto;align-items:center;min-height:46px;padding:6px 0}
   .ledger .d{grid-column:3;grid-row:1}
@@ -381,3 +382,15 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   .theme{padding:0 12px}
 }
 .qb-amount{min-width:0}
+/* Money on one screen: compact rows, the period picker beside the chart it changes, the fund row in crema as on the Ledger */
+.head-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.head-r .period label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.head-r .period select{min-height:36px;padding:4px 12px;font-size:.875rem;border-radius:999px;background-color:var(--sunk);border-color:transparent}
+.money-cols .plot{height:150px}
+.money-cols .heat td,.money-cols .heat tbody th{padding-block:3px}
+.money-cols .steps>div{padding:6px 0}
+.money-cols .steps .fund{margin-top:6px;padding:8px 12px;border:0;border-radius:12px;background:var(--crema);color:var(--crema-ink)}
+.money-cols .spend>li{padding:5px 0}
+.money-cols .track{height:8px}
+.quiet-details summary{min-height:32px;padding:4px 0;font-size:.875rem}
+.quiet-details>*+*{margin-top:8px}

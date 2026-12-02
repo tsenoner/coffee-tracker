@@ -101,7 +101,7 @@ export function overview(ctx) {
       cell('Still owed', eur(s.owed), owers.length ? `by ${owers.length === 1 ? '1 person' : owers.length + ' people'}` : 'nobody owes anything'),
       cell('Beans', `${s.stock.toFixed(1)} kg`, s.stock <= 0 ? 'none left in the estimate' : r.until ? `≈ ${Math.round(s.stock * 1000 / data.settings.dose)} cups, until about ${about(r.until, today)}` : cupsLeft(data, s.stock), '#/beans')),
     quickBar(ctx),
-    h('div', { className: 'ledger-cols' },
+    h('div', { className: 'cols' },
       h('section', { className: 'stack' }, head('Ledger', h('a', { className: 'more', href: '#/entries' }, 'All entries')),
         data.entries.length ? h('ul', { className: 'ledger' }, newest(data).slice(0, 8).map(ledgerRow)) : nothing('No entries yet. The first payment or tally goes in the bar above.')),
       h('div', { className: 'stack' },
@@ -112,30 +112,32 @@ export function overview(ctx) {
         h('section', { className: 'stack' }, h('h2', {}, r.until && s.stock > 0 ? `Beans last until about ${about(r.until, today)}` : 'Beans'), runwayStrip(data, today, s))))];
 }
 
+// Money on one screen: the result over time and who drank it on the left, how it adds up and what was spent on
+// the right. Sections without boxes, like the Ledger, so columns of different heights leave no ragged gaps.
 export function money(ctx) {
-  const { data } = ctx.state, f = from(ctx);
-  if (!data.entries.length) return [h1('Money'), nothing('Nothing recorded yet.')];
+  const { data } = ctx.state, f = from(ctx), title = h('h1', { id: 'h1', tabIndex: -1, className: 'sr' }, 'Money');
+  if (!data.entries.length) return [title, nothing('Nothing recorded yet.')];
   const s = M.summary(data, ctx.today()), res = M.resultSeries(data).filter(x => x.month >= f);
-  const step = (k, v, total) => h('div', { className: total ? 'total' : '' }, h('dt', {}, k), h('dd', {}, eur(v)));
+  const step = (k, v, cls) => h('div', { className: cls || '' }, h('dt', {}, k), h('dd', {}, eur(v)));
   const spent = [['Beans', s.spentBeans], ...Object.entries(s.cat)].sort((a, b) => b[1] - a[1]), max = Math.max(...spent.map(x => x[1]), 0.01);
   const bar = v => { const d = h('div'); d.style.width = (v / max * 100).toFixed(1) + '%'; return h('div', { className: 'track', 'aria-hidden': 'true' }, v > 0 && d); };
-  const all = h('span', { className: 'sub' }, 'All time');
-  const running = h('section', { className: 'surface stack' }, head('Running result', res.length > 0 && h('b', {}, eur(res.at(-1).total) + ' now')),
-    h('p', { className: 'sub' }, 'Earned on recorded cups over all time, by month. Above zero is ahead.'),
+  const right = (...a) => h('span', { className: 'sub' }, ...a), big = (v, after) => [h('b', {}, v), ' ', after];
+  const running = h('section', { className: 'stack' },
+    h('div', { className: 'head' }, h('h2', {}, 'Running result'), h('div', { className: 'head-r' }, res.length > 0 && right(...big(eur(res.at(-1).total), 'now')), period(ctx))),
     timeChart(res.map(x => ({ t: ms(x.month + '-01'), y: x.total, read: `${M.monthText(x.month)}: ${eur(x.total)}, ${x.change >= 0 ? '+' : ''}${eur(x.change)} that month` })),
-      { title: res.length ? `Running result, ${M.monthText(res[0].month)} to ${M.monthText(res.at(-1).month)}, now ${eur(res.at(-1).total)}` : '', fmt: eurAxis, onAll: showAll(ctx) }),
-    h('p', { className: 'sub' }, 'Uses the average price of all beans bought, so a new purchase can shift earlier months. Leaves out unrecorded coffee and other income.'),
-    res.length > 0 && numbers('Running result by month', ['Month', 'Change', 'Total'], res.map(x => [M.monthShort(x.month), eur(x.change), eur(x.total)]).reverse()));
-  return [h('div', { className: 'head' }, h1('Money'), period(ctx)),
-    h('div', { className: 'grid2' }, running,
-      h('section', { className: 'surface stack', id: 'adds' }, head('How that adds up', all),
-        h('dl', { className: 'steps' }, step('Cups, including unpaid', s.cupMoney), step('Beans in those cups', -s.beanCost), Object.entries(s.cat).map(([k, v]) => step(k, -v)), step('Earned on recorded cups', s.beforeOwn, true),
-          step('Unrecorded coffee and known use', s.unrecordedCost), step('Other income', s.income), step('Position now', s.position, true)),
-        h('p', { className: 'sub' }, 'Position is cash, plus money owed, plus beans left at cost.')),
-      h('section', { className: 'surface stack' }, head('Spending', all.cloneNode(true)),
-        h('ul', { className: 'spend' }, spent.map(([k, v]) => h('li', {}, h('span', {}, k), h('span', {}, eur(v)), bar(v))), h('li', { className: 'total' }, h('span', {}, 'Total'), h('span', {}, eur(s.spentBeans + s.expenses)))),
-        h('div', { className: 'actions' }, h('a', { className: 'more', href: '#/entries?show=spending' }, 'See all spending'), h('a', { className: 'more', href: '#/add/expense' }, 'Add a cost'))),
-      cupsGrid(ctx, f))];
+      { title: res.length ? `Running result, ${M.monthText(res[0].month)} to ${M.monthText(res.at(-1).month)}, now ${eur(res.at(-1).total)}` : '', fmt: eurAxis, onAll: showAll(ctx),
+        rest: 'Earned on recorded cups, by month. Above zero is ahead.' }),
+    res.length > 0 && h('details', { className: 'quiet-details' }, h('summary', {}, 'Show the numbers'),
+      h('p', { className: 'sub' }, 'Uses the average price of all beans bought, so a new purchase can shift earlier months. Leaves out unrecorded coffee and other income.'),
+      h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Running result by month' }, table('Running result by month', ['Month', 'Change', 'Total'], res.map(x => [M.monthShort(x.month), eur(x.change), eur(x.total)]).reverse()))));
+  const adds = h('section', { className: 'stack', id: 'adds' }, h('div', { className: 'head' }, h('h2', {}, 'How that adds up'), right('All time')),
+    h('dl', { className: 'steps' }, step('Cups, including unpaid', s.cupMoney), step('Beans in those cups', -s.beanCost), Object.entries(s.cat).map(([k, v]) => step(k, -v)), step('Earned on recorded cups', s.beforeOwn, 'total'),
+      step('Unrecorded coffee and known use', s.unrecordedCost), step('Other income', s.income), step('Coffee fund now', s.position, 'total fund')),
+    h('p', { className: 'sub' }, 'The coffee fund is cash, plus money owed, plus beans left at cost.'));
+  const spending = h('section', { className: 'stack' }, h('div', { className: 'head' }, h('h2', {}, 'Spending'), right(...big(eur(s.spentBeans + s.expenses), 'all time'))),
+    h('ul', { className: 'spend' }, spent.map(([k, v]) => h('li', {}, h('span', {}, k), h('span', {}, eur(v)), bar(v)))),
+    h('div', { className: 'actions' }, h('a', { className: 'more', href: '#/entries?show=spending' }, 'See all spending'), h('a', { className: 'more', href: '#/add/expense' }, 'Add a cost')));
+  return [title, h('div', { className: 'cols money-cols' }, h('div', { className: 'col' }, running, cupsGrid(ctx, f)), h('div', { className: 'col' }, adds, spending))];
 }
 // Cups per person over the last six months of the period, darker for more. A lump sum for coffee nobody wrote
 // down has no month to go in, so a line under the grid names it while it falls in those months, then it drops off.
@@ -146,8 +148,7 @@ function cupsGrid(ctx, f) {
   const max = Math.max(1, ...people.flatMap(p => months.map(m => by[p]?.[m] || 0)));
   const heat = v => { const c = h('td', {}, v ? String(Math.round(v)) : ''); if (v) c.style.background = `rgb(var(--heat) / ${(0.14 + v / max * 0.6).toFixed(2)})`; return c; };
   const lumps = Object.entries(months.length ? M.lumpSums(data, months[0]) : {});
-  return h('section', { className: 'surface stack' }, h('h2', {}, 'Cups by person and month'),
-    h('p', { className: 'sub' }, 'By the month drunk; darker means more cups.'),
+  return h('section', { className: 'stack' }, h('div', { className: 'head' }, h('h2', {}, 'Cups by person and month'), h('span', { className: 'sub' }, 'By the month drunk')),
     months.length ? h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Cups by person and month' },
       h('table', { className: 'heat' }, h('caption', { className: 'sr' }, 'Cups by person and month, by the month drunk'),
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Who'), months.map(m => h('th', { scope: 'col' }, M.monthShort(m).replace(/ \d+$/, ''))))),
