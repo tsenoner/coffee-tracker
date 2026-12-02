@@ -15,13 +15,27 @@ test('unpaid cups are owed, not cash', () => { const s = M.summary(base([cups('2
 test('discount is in list price only', () => { const p = M.purchases(base([{ type: 'purchase', date: '2026-01-01', kg: 6, paid: 103, discount: 10 }]))[0]; near(p.perKg, 103 / 6); near(p.listPerKg, 113 / 6); });
 test('multi-month cups split evenly', () => near(M.cupsByPayerMonth(base([cups(['2026-01', '2026-03'], 12)])).A['2026-03'], 10));
 test('parseNum', () => { assert.equal(M.parseNum('1,5'), 1.5); assert.equal(M.parseNum('x'), null); assert.equal(M.parseNum(''), null); });
-test('amountFor: cups times price, or the euros as typed', () => {
-  assert.equal(M.amountFor(30.5, 'cups', .6), 18.3); assert.equal(M.amountFor(18.3, 'eur', .6), 18.3);
-  assert.equal(M.amountFor(8.9, 'eur', .6), 8.9); near(M.cupsOf({ amount: M.amountFor(8.9, 'eur', .6), price: .6 }), 14.8333, 1e-4);
+test('parseMoney reads euros with comma or point, in whole cents', () => {
+  for (const [s, c] of [['18,30', 1830], ['18.30', 1830], ['18,3', 1830], ['€18,30', 1830], ['18,30 €', 1830], ['18.30 EUR', 1830], ['20', 2000], ['0,50', 50], ['18,', 1800], ['1.234,50', 123450], ['1,234.50', 123450]]) assert.equal(M.parseMoney(s), c, s);
+  for (const s of ['', 'abc', '1.500', '1,500', '18,305', '1,2,3', '12.34.56', '-5']) assert.equal(M.parseMoney(s), null, s);
 });
-test('switchUnit converts the typed number, to 2 decimals', () => {
-  assert.equal(M.switchUnit(30.5, 'eur', .6), 18.3); assert.equal(M.switchUnit(18.3, 'cups', .6), 30.5); assert.equal(M.switchUnit(8.9, 'cups', .6), 14.83);
+test('cupsFor divides cents by the price without float noise', () => { assert.equal(M.cupsFor(1830, .6), 30.5); near(M.cupsFor(890, .6), 14.8333, 1e-4); assert.equal(M.cupsFor(240, .6), 4); });
+test('foldName ignores case, accents and letters that do not decompose', () => {
+  assert.equal(M.foldName('Søren Ødegaard'), 'soren odegaard'); assert.equal(M.foldName('José  Núñez-Pons'), 'jose nunez pons');
+  assert.equal(M.foldName("Ann O'Brien"), 'ann obrien'); assert.equal(M.foldName('Łukasz Weiß'), 'lukasz weiss');
+  assert.ok(M.sameName('jose nunez pons', 'José Núñez-Pons')); assert.ok(!M.sameName('Jose', 'José Núñez'));
 });
+test('findPeople: word starts in any order, first names first, initials last, recent order kept', () => {
+  const ps = ['Michael Heinzinger', 'Tim Karl', 'Alfred Ferrer Florensa', 'Tobias Olenyi', 'Kiana Seraj', 'Gagneurlab', 'Elias Kahl'];
+  assert.deepEqual(M.findPeople(ps, 'hein'), ['Michael Heinzinger']);
+  assert.deepEqual(M.findPeople(ps, 'k'), ['Kiana Seraj', 'Tim Karl', 'Elias Kahl']);
+  assert.deepEqual(M.findPeople(ps, 'karl tim'), ['Tim Karl']);
+  assert.deepEqual(M.findPeople(ps, 'FLORÉNSA'), ['Alfred Ferrer Florensa']);
+  assert.deepEqual(M.findPeople(ps, 'aff'), ['Alfred Ferrer Florensa']);
+  assert.deepEqual(M.findPeople(ps, 'to'), ['Tobias Olenyi']);
+  assert.deepEqual(M.findPeople(ps, 'an'), []); assert.deepEqual(M.findPeople(ps, '  '), []);
+});
+test('payerFor matches a typed new name to an existing one, ignoring accents', () => assert.deepEqual(M.payerFor(['José Núñez'], 'Jose Nunez', 'Jose Nunez'), { payer: 'José Núñez' }));
 test('empty data works', () => { const s = M.summary(base([]), '2026-01-01'); near(s.cash, 0); assert.deepEqual(M.resultSeries(base([])), []); });
 test('validate', () => { assert.ok(M.validate({ type: 'cups', months: [] })); assert.equal(M.validate({ ...cups('2026-01', 6) }), null); });
 test('demo is consistent', () => demoData().entries.forEach(e => assert.equal(M.validate(e), null)));

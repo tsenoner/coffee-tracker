@@ -14,10 +14,19 @@ export function rollDefaults(v, was, now) {
   return out;
 }
 export const round2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
-// What a cups entry charges, from a number typed as cups or as the euros paid.
-export const amountFor = (x, unit, price) => round2(unit === 'eur' ? x : x * price);
-// The same quantity in the other unit, for when the field switches between cups and euros.
-export const switchUnit = (x, to, price) => +(to === 'eur' ? x * price : x / price).toFixed(2);
+// Euros as typed ("18,30", "18.30", "€18,30", "1.234,50") in whole cents; null when unclear.
+// The last separator is the decimal mark; a lone separator before three digits ("1.500") is ambiguous.
+export function parseMoney(s) {
+  const t = String(s ?? '').replace(/€|eur/gi, '').replace(/\s/g, '');
+  if (!/^[\d.,]*\d[\d.,]*$/.test(t)) return null;
+  const at = Math.max(t.lastIndexOf(','), t.lastIndexOf('.'));
+  if (at < 0) return Number(t) * 100;
+  const sep = t[at], whole = t.slice(0, at), frac = t.slice(at + 1), grouped = /[.,]/.test(whole);
+  if (frac.length > 2 || whole.includes(sep) || (grouped && !/^\d{1,3}([.,]\d{3})+$/.test(whole))) return null;
+  return Number(whole.replace(/[.,]/g, '') || 0) * 100 + Number(frac.padEnd(2, '0'));
+}
+// Cups bought by an amount in cents; dividing whole cents avoids 18.3 / 0.6 = 30.500000000000004.
+export const cupsFor = (cents, price) => cents / Math.round(price * 100);
 export const cupsOf = e => e.amount / e.price;
 export const listPrice = p => p.paid + (p.discount || 0);
 const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
@@ -142,7 +151,7 @@ export const validate = e => check(e)[0]?.message ?? null;
 // name; otherwise it comes from an outdated list (a renamed person) and must be chosen again.
 export function payerFor(payers, name, typed) {
   if (payers.includes(name)) return { payer: name };
-  const known = payers.find(p => p.toLowerCase() === name.toLowerCase());
+  const known = payers.find(p => sameName(p, name));
   if (known) return { payer: known };
   return name === typed ? { payer: name, added: true } : { missing: name };
 }
@@ -175,6 +184,24 @@ export function shortNames(names) {
   for (const n of names) count[label[n]] = (count[label[n]] || 0) + 1;
   for (const n of names) if (count[label[n]] > 1 && label[n] !== n) label[n] = n;
   return label;
+}
+
+// Names compared the way people type them: no case, accents, apostrophes or hyphens.
+const FOLD = { ø: 'o', ł: 'l', ß: 'ss', æ: 'ae', œ: 'oe', đ: 'd', ı: 'i', þ: 'th' };
+export const foldName = s => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[øłßæœđıþ]/g, c => FOLD[c])
+  .replace(/['’]/g, '').replace(/[-‐]/g, ' ').replace(/\s+/g, ' ').trim();
+export const sameName = (a, b) => foldName(a) === foldName(b);
+// People matching a search: every typed word starts a word of the name. First-name matches come first,
+// then other words, then initials ("aff"); ties keep the given order, which is most recent first.
+export function findPeople(names, query) {
+  const q = foldName(query).split(' ').filter(Boolean);
+  if (!q.length) return [];
+  const rank = n => {
+    const w = foldName(n).split(' ');
+    if (q.every(t => w.some(x => x.startsWith(t)))) return w[0].startsWith(q[0]) ? 0 : 1;
+    return q.length === 1 && q[0].length > 1 && w.length > 1 && w.map(x => x[0]).join('').startsWith(q[0]) ? 2 : -1;
+  };
+  return names.map((n, i) => [n, rank(n), i]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
 }
 
 const plain = s => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');

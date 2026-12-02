@@ -69,8 +69,9 @@ async function commit({ id, add, message, make, newPayer = null }) {
   } finally { state.busy = false; }
 }
 const refresh = () => { render(); dialog.refresh(); };
+// Returns { ok, message } so the dialog can show the outcome where the person is looking.
 async function undo(rec) {
-  if (state.busy) return;
+  if (state.busy) return { ok: false, message: 'Another change is still being saved.' };
   state.busy = true; alertMsg('');
   try {
     state.data = await state.store.save(d => {
@@ -84,8 +85,11 @@ async function undo(rec) {
       if (rec.payer && !d.entries.some(e => e.payer === rec.payer)) d.payers = d.payers.filter(p => p !== rec.payer);
     }, 'Undo');
     refresh(); toast('Undone.'); refocus();
-  } catch (e) { alertMsg(e.uncertain ? 'GitHub did not answer. The undo may have been saved. Press Undo again.' : e.message + (e.stale ? '' : ' Nothing was undone.')); }
-  finally { state.busy = false; }
+    return { ok: true };
+  } catch (e) {
+    const message = e.uncertain ? 'GitHub did not answer. The undo may have been saved. Press Undo again.' : e.message + (e.stale ? '' : ' Nothing was undone.');
+    alertMsg(message); return { ok: false, message };
+  } finally { state.busy = false; }
 }
 async function markPaid(e) {
   if (state.busy) return;
@@ -109,7 +113,7 @@ async function markPaid(e) {
 }
 
 // ---------- views and routes ----------
-const ctx = { state, today, commit, pending: id => [...unanswered.values()].some(u => u.id === id), sent: e => [...unanswered.values()].some(u => u.sent.some(x => same(x.after, e))), toast, markPaid, render, close: closeDialog, closed, switchType,
+const ctx = { state, today, commit, undo, pending: id => [...unanswered.values()].some(u => u.id === id), sent: e => [...unanswered.values()].some(u => u.sent.some(x => same(x.after, e))), toast, markPaid, render, close: closeDialog, closed, switchType,
   setFilter(f) { state.filter = f; history.replaceState(null, '', f === 'all' ? '#/entries' : '#/entries?show=' + f); } };
 const dialog = entryDialog(ctx);
 const scrolls = {};

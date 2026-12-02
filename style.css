@@ -169,7 +169,8 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 /* Dialog and toast */
 dialog{padding:0;border:0;color:inherit;background:var(--surface);width:100vw;max-width:none;height:100dvh;max-height:none;margin:0}
 dialog::backdrop{background:rgb(20 12 8/.5)}
-#entryForm{height:100%;display:grid;grid-template:"close title save" auto "receipt receipt receipt" auto "body body body" minmax(0,1fr)/auto minmax(0,1fr) auto;align-items:center;column-gap:8px}
+#entryForm{height:100%;display:grid;grid-template:"close title save" auto "receipt receipt receipt" auto "body body body" minmax(0,1fr) "another another another" auto/auto minmax(0,1fr) auto;align-items:center;column-gap:8px}
+#entryAnother{grid-area:another;margin:8px 16px calc(8px + env(safe-area-inset-bottom));min-height:44px}
 #entryTitle{overflow-wrap:anywhere;grid-area:title;text-align:center;outline:none;font-size:1.125rem}
 #entryClose{grid-area:close;margin-left:12px}
 #entrySave{grid-area:save;margin:8px 12px 8px 0;min-height:44px;padding-inline:16px}
@@ -178,6 +179,24 @@ dialog::backdrop{background:rgb(20 12 8/.5)}
 #entryBody>fieldset{border:0;margin:0;padding:0;min-width:0}
 #entryBody>fieldset>:not([hidden])~*,#entryBody details>*+*{margin-top:20px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.pair.money{margin-top:0}
+.derived{color:var(--ink2)}
+/* The job question: equal segments in one row */
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.seg .chip span{width:100%;justify-content:center;text-align:center;padding:8px 4px;border-radius:12px;font-size:.9375rem}
+.seg .chip :checked+span::before{margin-right:4px}
+/* Who: one tidy column of people, the search above it */
+#f_payer_set>.find label{font-weight:400;color:var(--ink2);font-size:.875rem;margin-bottom:4px}
+#f_payer_set>.find .sub{margin-top:6px}
+.people{margin-top:12px;border:1px solid var(--field);border-radius:12px;overflow:hidden}
+.person{position:relative;display:flex;align-items:center;min-height:48px;padding:6px 16px;font-weight:400;cursor:pointer;background:var(--surface)}
+.person+.person{border-top:1px solid var(--line)}
+.person input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.person span{overflow-wrap:anywhere}
+.person:has(:checked){background:var(--soft);font-weight:600}
+.person:has(:checked)::after{content:"✓";margin-left:auto;padding-left:12px;color:var(--accent);font-weight:700}
+.person:has(:focus-visible){outline:3px solid var(--focus);outline-offset:-3px}
+#f_payer_set>.link{display:block;margin-top:4px}
 .note{padding:8px 12px;border-radius:8px;background:var(--sunk);font-size:.875rem}
 .alertbox{padding:12px;border-radius:8px;background:var(--bad-bg);color:var(--bad);font-weight:600}
 .danger{color:var(--bad);padding-inline:0;text-decoration:underline;text-underline-offset:3px}
@@ -208,7 +227,8 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   .plot{height:220px}
   .filters{grid-template-columns:1fr 240px;align-items:end}
   dialog{width:480px;height:min(720px,100dvh - 64px);margin:auto;border-radius:20px;box-shadow:0 24px 64px rgb(20 12 8/.4)}
-  #entryForm{grid-template:"title close" auto "body body" minmax(0,1fr) "receipt save" auto/1fr auto}
+  #entryForm{grid-template:"title title close" auto "body body body" minmax(0,1fr) "receipt another save" auto/1fr auto auto}
+  #entryAnother{margin:12px 0;min-height:48px}
   #entryTitle{text-align:left;padding:16px 24px;font-size:1.25rem}
   #entryClose{margin:0 20px 0 0}
   #entryBody{padding:4px 24px 32px;border-bottom:1px solid var(--line)}
@@ -235,7 +255,7 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:in .12s ease-out}@keyframes in{from{opacity:0}}}
 @media(forced-colors:active){
   .surface,.list,.hero,.tile,.empty,#toast,.add{border:1px solid CanvasText}
-  .chip :checked+span{outline:2px solid Highlight}
+  .chip :checked+span,.person:has(:checked){outline:2px solid Highlight}
   select{appearance:auto}
   dialog,.primary,nav .add{border:1px solid CanvasText}
   nav a:not(.add){border-color:Canvas}

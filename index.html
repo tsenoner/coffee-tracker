@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <title>Coffee</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="style.css">
@@ -42,6 +42,7 @@
   <h2 id="entryTitle" tabindex="-1"></h2><button type="button" class="link" id="entryClose">Close</button>
   <div id="entryBody"></div>
   <p id="receipt"></p><button class="primary" id="entrySave" aria-describedby="receipt">Save</button>
+  <button class="quiet" id="entryAnother" aria-describedby="receipt">Save and add another</button><p id="entryStatus" class="sr" role="status"></p>
 </form></dialog>
 <div id="toast" hidden></div><p id="status" class="sr" role="status"></p>
 <script type="module" src="app.js"></script>
