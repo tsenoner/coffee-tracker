@@ -188,11 +188,27 @@ function newDay() {
 for (const [t, ev] of [[window, 'focus'], [window, 'pageshow'], [document, 'visibilitychange']]) t.addEventListener(ev, newDay);
 setInterval(newDay, 60000);
 
+// ---------- coming back ----------
+// A tab left open keeps the ledger it loaded, so fetch the latest when the page is shown again.
+// Not while saving or typing in the dialog; a load that something else overtook is dropped.
+let loadedAt = 0;
+async function reload() {
+  if (!state.store || document.hidden || state.busy || Date.now() - loadedAt < 10000 || (dialog.isOpen() && dialog.dirty())) return;
+  loadedAt = Date.now();
+  const seen = state.data;
+  try {
+    const data = await state.store.load();
+    if (state.data !== seen || state.busy || same(data, state.data)) return;
+    state.data = data; refresh();
+  } catch { /* keep what is shown; saving loads the latest anyway */ }
+}
+for (const [t, ev] of [[window, 'focus'], [window, 'pageshow'], [document, 'visibilitychange']]) t.addEventListener(ev, reload);
+
 // ---------- opening, menu ----------
 const saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY)); } catch { return null; } };
 const forget = () => { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); };
 async function open(store, where, sample) {
-  state.data = await store.load(); state.store = store; state.drawn = today();
+  state.data = await store.load(); state.store = store; state.drawn = today(); loadedAt = Date.now();
   $('unlock').hidden = $('opening').hidden = true;
   $('nav').hidden = $('menu').hidden = false; $('sample').hidden = !sample; $('where').textContent = where;
   route();

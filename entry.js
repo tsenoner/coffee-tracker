@@ -300,8 +300,11 @@ export function entryDialog(ctx) {
     editing: () => dlg.open && !!d.old,
     receipt: () => receipt(),
     dirty: () => saving || [...drafts.values()].some(x => x.dirty && (!x.old || data().entries.some(e => e.id === x.id))),
-    // Other changes were saved or undone while an edit is open.
-    refresh() { if (dlg.open && d.old && !saving) { const next = rebase(d); if (next !== d) { d = next; render(); } } },
+    // Other changes were saved, undone or loaded while the dialog is open. An untouched new entry just redraws.
+    refresh() {
+      if (!dlg.open || saving) return;
+      if (d.old) { const next = rebase(d); if (next !== d) { d = next; render(); } } else if (!d.dirty) render();
+    },
     // Untouched defaults of add drafts follow the calendar; everything else stays.
     newDay(was, now) {
       let changed = false; const current = d;
