@@ -62,7 +62,7 @@ summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--accent);width:
 .skip:focus{top:8px}
 .bar,main,#sample,#alert{max-width:1040px;margin-inline:auto;padding-inline:16px}
 .bar{display:flex;align-items:center;min-height:52px}
-.brand{font:600 1.25rem/1 var(--display);margin-right:auto}
+.brand{font:600 1.25rem/1 var(--display);margin-right:auto;display:inline-flex;align-items:center;gap:8px}
 #menu{position:relative}
 #menu summary{padding:10px 4px;list-style-position:outside}
 #menu>div{position:absolute;right:0;top:100%;z-index:20;min-width:220px;padding:8px;background:var(--surface);border:1px solid var(--field);border-radius:14px}
