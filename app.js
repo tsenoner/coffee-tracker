@@ -165,7 +165,6 @@ function route(ev) {
   closing = false; history.scrollRestoration = 'manual';
   if (!state.data) return;
   const r = parse();
-  $('menu').open = false;
   if (r.dialog) {
     if (!state.view) showView('overview');
     if (!dialog.isOpen()) { if (!ev) history.replaceState({ cold: true }, ''); openedInApp = !!ev && !history.state?.cold; opener = location.hash; }
@@ -238,13 +237,13 @@ $('theme').addEventListener('click', () => {
   showTheme();
 });
 
-// ---------- opening, menu ----------
+// ---------- opening, footer ----------
 const saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY)); } catch { return null; } };
 const forget = () => { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); };
 async function open(store, where, sample) {
   state.data = await store.load(); state.store = store; state.drawn = today(); loadedAt = Date.now();
   $('unlock').hidden = $('opening').hidden = true;
-  $('nav').hidden = $('menu').hidden = false; $('sample').hidden = !sample; $('where').textContent = where;
+  $('nav').hidden = $('foot').hidden = false; $('sample').hidden = !sample; $('where').textContent = sample ? where : `Data in ${where} on GitHub`;
   route();
   if (!dialog.isOpen()) $('h1')?.focus({ preventScroll: true });
 }
@@ -263,10 +262,7 @@ $('retry').addEventListener('click', () => location.reload());
 $('demo').addEventListener('click', () => open(new DemoStore(demoData()), 'Sample data', true));
 $('alert').querySelector('button').addEventListener('click', () => { alertMsg(''); $('h1')?.focus({ preventScroll: true }); });
 $('skip').addEventListener('click', () => $('main').focus());
-document.addEventListener('click', ev => { if (!$('menu').contains(ev.target)) $('menu').open = false; });
-$('menu').addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('menu').open) { $('menu').open = false; $('menu').firstElementChild.focus(); } });
 $('csv').addEventListener('click', () => {
-  $('menu').open = false;
   // A leading quote stops spreadsheet apps from running text as a formula.
   const q = x => { let t = String(x ?? ''); if (typeof x !== 'number' && /^[=+\-@]/.test(t)) t = "'" + t; return `"${t.replaceAll('"', '""')}"`; };
   const cols = ['id', 'type', 'date', 'paid_on', 'payer', 'months', 'amount', 'price', 'kg', 'paid', 'discount', 'category', 'note'];

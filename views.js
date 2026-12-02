@@ -137,23 +137,23 @@ export function money(ctx) {
         h('div', { className: 'actions' }, h('a', { className: 'more', href: '#/entries?show=spending' }, 'See all spending'), h('a', { className: 'more', href: '#/add/expense' }, 'Add a cost'))),
       cupsGrid(ctx, f))];
 }
-// Cups per person over the last six months of the period, darker for more. Lump sums for coffee nobody wrote
-// down get their own column as an estimate, so a €20 for "everything so far" shows up without inventing months.
+// Cups per person over the last six months of the period, darker for more. A lump sum for coffee nobody wrote
+// down has no month to go in, so a line under the grid names it while it falls in those months, then it drops off.
 function cupsGrid(ctx, f) {
-  const data = ctx.state.data, by = M.cupsByPayerMonth(data), lumps = M.lumpSums(data), price = data.settings.price;
+  const data = ctx.state.data, by = M.cupsByPayerMonth(data), price = data.settings.price;
   const months = [...new Set(Object.values(by).flatMap(o => Object.keys(o)))].filter(m => m >= f).sort().slice(-6);
-  const total = p => sum(months, m => by[p]?.[m] || 0), people = [...new Set([...Object.keys(by).filter(p => total(p)), ...Object.keys(lumps)])].sort((a, b) => total(b) - total(a));
+  const total = p => sum(months, m => by[p]?.[m] || 0), people = Object.keys(by).filter(p => total(p)).sort((a, b) => total(b) - total(a));
   const max = Math.max(1, ...people.flatMap(p => months.map(m => by[p]?.[m] || 0)));
   const heat = v => { const c = h('td', {}, v ? String(Math.round(v)) : ''); if (v) c.style.background = `rgb(var(--heat) / ${(0.14 + v / max * 0.6).toFixed(2)})`; return c; };
-  const hasLumps = Object.keys(lumps).length > 0;
-  return h('section', { className: 'surface stack wide' }, h('h2', {}, 'Cups by person and month'),
-    h('p', { className: 'sub' }, `By the month drunk; darker means more cups.${hasLumps ? ' Earlier, untracked: lump sums for coffee nobody wrote down, as cups at today’s price.' : ''}`),
-    months.length || hasLumps ? h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Cups by person and month' },
+  const lumps = Object.entries(months.length ? M.lumpSums(data, months[0]) : {});
+  return h('section', { className: 'surface stack' }, h('h2', {}, 'Cups by person and month'),
+    h('p', { className: 'sub' }, 'By the month drunk; darker means more cups.'),
+    months.length ? h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Cups by person and month' },
       h('table', { className: 'heat' }, h('caption', { className: 'sr' }, 'Cups by person and month, by the month drunk'),
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Who'), months.map(m => h('th', { scope: 'col' }, M.monthShort(m).replace(/ \d+$/, ''))), hasLumps && h('th', { scope: 'col' }, 'Earlier, untracked'))),
-        h('tbody', {}, people.map(p => h('tr', {}, h('th', { scope: 'row' }, p), months.map(m => heat(by[p]?.[m] || 0)),
-          hasLumps && h('td', { className: lumps[p] ? 'est' : '' }, lumps[p] ? `≈ ${Math.round(lumps[p] / price)}` : ''))))))
-      : h('p', {}, 'Nothing in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')));
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Who'), months.map(m => h('th', { scope: 'col' }, M.monthShort(m).replace(/ \d+$/, ''))))),
+        h('tbody', {}, people.map(p => h('tr', {}, h('th', { scope: 'row' }, p), months.map(m => heat(by[p]?.[m] || 0)))))))
+      : h('p', {}, 'Nothing in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')),
+    lumps.map(([p, v]) => h('p', { className: 'sub' }, `Not in the grid: ${eur(v)} from ${p} for earlier coffee nobody wrote down, about ${cupsText(Math.round(v / price))}.`)));
 }
 export function beans(ctx) {
   const { data } = ctx.state, f = from(ctx), today = ctx.today();

@@ -121,6 +121,11 @@ test('lumpSums: income that names who paid, per person', () => {
   const d = base([{ type: 'income', date: '2026-12-02', amount: 18.8, payer: 'MH' }, { type: 'income', date: '2025-09-29', amount: 40 }, { type: 'income', date: '2026-01-02', amount: 1.2, payer: 'MH' }]);
   assert.deepEqual(M.lumpSums(d), { MH: 20 });
 });
+test('lumpSums: since a month, only lump sums paid in or after it', () => {
+  const d = base([{ type: 'income', date: '2026-12-02', amount: 18.8, payer: 'MH' }, { type: 'income', date: '2026-01-02', amount: 1.2, payer: 'MH' }, { type: 'income', date: '2026-05-31', amount: 5, payer: 'JL' }]);
+  assert.deepEqual(M.lumpSums(d, '2026-06'), { MH: 18.8 });
+  assert.deepEqual(M.lumpSums(d, '2027-01'), {});
+});
 test('initials: first and last name, or the first two letters of a one-word name', () => {
   assert.equal(M.initials('Michael Heinzinger'), 'MH'); assert.equal(M.initials('Alfred Ferrer Florensa'), 'AF');
   assert.equal(M.initials('Gagneurlab'), 'Ga'); assert.equal(M.initials('Søren Ødegaard'), 'SØ');

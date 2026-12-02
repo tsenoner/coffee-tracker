@@ -165,10 +165,10 @@ export function runway(d, today) {
   const used = first.kg + sum(of(d, 'purchase').filter(e => e.date > first.date && e.date <= today), e => e.kg) - now.kg, perDay = days > 0 ? used / days : 0;
   return { usedKg: used, perMonth: perDay * 365 / 12, until: perDay > 0 && now.kg > 0 ? iso(utc(today) + Math.round(now.kg / perDay) * DAY) : null };
 }
-// Lump sums paid for coffee nobody tracked: other income that names who paid, per person.
-export function lumpSums(d) {
+// Lump sums paid for coffee nobody tracked: other income that names who paid, per person, paid in or after since.
+export function lumpSums(d, since = '') {
   const out = Object.create(null);
-  for (const e of of(d, 'income')) if (e.payer) out[e.payer] = round2((out[e.payer] || 0) + e.amount);
+  for (const e of of(d, 'income')) if (e.payer && e.date.slice(0, 7) >= since) out[e.payer] = round2((out[e.payer] || 0) + e.amount);
   return { ...out };
 }
 

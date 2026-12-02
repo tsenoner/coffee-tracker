@@ -13,12 +13,8 @@
     <a href="#/money"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V10M12 20V4M20 20v-7"/></svg><span>Money</span></a>
     <a href="#/beans"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 5h-2"/></svg><span>Beans</span></a>
     <a href="#/entries"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Entries</span></a>
-    <a href="#/add" class="add"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add<span class="wide"> entry</span></span></a>
   </nav>
   <button type="button" id="theme" class="theme"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span></span></button>
-  <details id="menu" hidden><summary>Menu</summary><div>
-    <p id="where"></p><button type="button" id="csv">Download CSV</button><button type="button" id="lock">Lock</button>
-  </div></details>
 </div></header>
 <p id="sample" hidden>Sample data. Changes are not saved. <button type="button" class="link" id="leaveSample">Open your ledger</button></p>
 <p id="alert" role="alert" hidden><span></span><button type="button" class="link">Dismiss</button></p>
@@ -38,6 +34,7 @@
   <details><summary>How to make a token</summary><ol><li>GitHub → Settings → Developer settings → Fine-grained tokens.</li><li>Repository access: only the data repo.</li><li>Permissions: Contents, read and write. Nothing else.</li><li>Pick a short expiry, such as 90 days.</li></ol></details>
 </section>
 <div id="view"></div>
+<footer id="foot" hidden><span id="where"></span><button type="button" class="link" id="csv">Download CSV</button><button type="button" class="link" id="lock">Lock</button></footer>
 </main>
 <dialog id="entry" aria-labelledby="entryTitle"><form id="entryForm" novalidate>
   <h2 id="entryTitle" tabindex="-1"></h2><button type="button" class="link" id="entryClose">Close</button>
