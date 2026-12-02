@@ -8,6 +8,10 @@ and whatever is missing between two weigh-ins is reported as unrecorded coffee.
 
 Tests: `node --test test/`. No dependencies, no build step.
 
-Files: `app.js` (routes, saving, undo), `entry.js` (add and edit dialog), `views.js` (the four views), `charts.js`
-(helpers and the line chart), `model.js` (calculations), `store.js` (GitHub API), `icon.svg` (logo and favicon; `apple-touch-icon.png` is the same
-bean, full-bleed, made with `rsvg-convert -w 180`).
+Files: `app.js` (routes, saving, undo, light and dark), `quick.js` (the Ledger's quick entry bar), `entry.js` (add and
+edit dialog), `views.js` (the four views), `charts.js` (helpers and the line chart), `model.js` (calculations), `store.js`
+(GitHub API), `icon.svg` (logo and favicon; `apple-touch-icon.png` is the same bean, full-bleed, made with
+`rsvg-convert -w 180`).
+
+Light and coffee-dark colours follow the system until the switch in the header picks one; the choice is remembered on
+that device.

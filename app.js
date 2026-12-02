@@ -7,8 +7,9 @@ import { entryDialog } from './entry.js';
 
 const $ = id => document.getElementById(id), KEY = 'coffee-tracker';
 const VIEWS = { overview, money, beans, entries };
-const TITLES = { overview: 'Overview', money: 'Money', beans: 'Beans', entries: 'Entries' };
-const state = { store: null, data: null, view: null, range: '12', query: '', filter: 'all', busy: false, drawn: null };
+const TITLES = { overview: 'Ledger', money: 'Money', beans: 'Beans', entries: 'Entries' };
+// quick: the Ledger's quick entry bar, kept here so its values survive redraws.
+const state = { store: null, data: null, view: null, range: '12', query: '', filter: 'all', busy: false, drawn: null, quick: null };
 const today = () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const clone = x => x == null ? null : structuredClone(x), same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const stale = m => Object.assign(new Error(m), { stale: true });
@@ -217,6 +218,25 @@ async function reload() {
   } catch { /* keep what is shown; saving loads the latest anyway */ }
 }
 for (const [t, ev] of [[window, 'focus'], [window, 'pageshow'], [document, 'visibilitychange']]) t.addEventListener(ev, reload);
+
+// ---------- light and dark ----------
+// The system decides until someone picks; the pick is remembered on this device.
+const THEME = 'coffee-theme', dark = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light')) === 'dark';
+function showTheme() {
+  const d = isDark();
+  $('theme').lastElementChild.textContent = d ? 'Light' : 'Dark';
+  $('theme').setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to dark mode');
+}
+try { const t = localStorage.getItem(THEME); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* private mode */ }
+showTheme();
+dark.addEventListener('change', showTheme);
+$('theme').addEventListener('click', () => {
+  const t = isDark() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem(THEME, t); } catch { /* private mode */ }
+  showTheme();
+});
 
 // ---------- opening, menu ----------
 const saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY)); } catch { return null; } };

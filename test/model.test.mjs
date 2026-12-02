@@ -111,3 +111,17 @@ test('settlement: what a payer owes, and what is left of a payment after settlin
   assert.equal(M.settlement(d, 'A', 300).restCents, 0); assert.equal(M.settlement(d, 'A', 100).restCents, -200);
   assert.equal(M.settlement(d, 'Nobody', 500).owed.length, 0);
 });
+test('runway: this year’s use sets how long the beans last', () => {
+  const d = base([{ type: 'weigh', date: '2025-12-02', kg: 5 }, { type: 'purchase', date: '2026-06-01', kg: 7, paid: 120 }, { type: 'weigh', date: '2026-12-02', kg: 6 }]);
+  const r = M.runway(d, '2026-12-02');
+  near(r.usedKg, 6); near(r.perMonth, 0.5, 0.01); assert.equal(r.until, '2027-12-02');
+  assert.equal(M.runway(base([{ type: 'weigh', date: '2026-12-01', kg: 3 }]), '2026-12-02').until, null);
+});
+test('lumpSums: income that names who paid, per person', () => {
+  const d = base([{ type: 'income', date: '2026-12-02', amount: 18.8, payer: 'MH' }, { type: 'income', date: '2025-09-29', amount: 40 }, { type: 'income', date: '2026-01-02', amount: 1.2, payer: 'MH' }]);
+  assert.deepEqual(M.lumpSums(d), { MH: 20 });
+});
+test('initials: first and last name, or the first two letters of a one-word name', () => {
+  assert.equal(M.initials('Michael Heinzinger'), 'MH'); assert.equal(M.initials('Alfred Ferrer Florensa'), 'AF');
+  assert.equal(M.initials('Gagneurlab'), 'Ga'); assert.equal(M.initials('Søren Ødegaard'), 'SØ');
+});

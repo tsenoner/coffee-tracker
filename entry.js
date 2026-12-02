@@ -38,7 +38,7 @@ export function entryDialog(ctx) {
       v.month = v.from === v.to && [M.prevMonth(thisM()), thisM()].includes(v.from) ? v.from : old ? 'other' : guess;
       draft.open = !!old && (!!old.note || old.price !== data().settings.price);
     } else if (type !== 'other') {
-      Object.assign(v, { date: on, kg: numText(old && Math.abs(old.kg)), paid: numText(old?.paid), discount: old?.discount ? numText(old.discount) : '', amount: numText(old?.amount), category: old?.category || 'Filters', sign: old?.kg > 0 ? 'back' : 'used' });
+      Object.assign(v, { date: on, kg: numText(old && Math.abs(old.kg)), paid: numText(old?.paid), discount: old?.discount ? numText(old.discount) : '', amount: numText(old?.amount), category: old?.category || 'Filters', sign: old?.kg > 0 ? 'back' : 'used', from: old?.type === 'income' ? old.payer || '' : '' });
       draft.open = !!old && (!!old.note || !!old.discount);
     }
     return draft;
@@ -226,13 +226,19 @@ export function entryDialog(ctx) {
   }
   function fields() {
     const date = () => text('date', 'Date', { date: true }), kgField = hint => text('kg', 'Beans, kg', { hint });
+    // Other income can name who paid: a lump sum for coffee they never tracked then shows up beside their cups.
+    const fromField = () => {
+      const el = h('select', { id: 'f_from', onchange: () => { d.v.from = el.value; touch('from'); receipt(); } },
+        h('option', { value: '' }, 'Nobody in particular'), payers().map(p => h('option', { value: p, selected: d.v.from === p }, p)));
+      return h('div', { className: 'field' }, h('label', { htmlFor: 'f_from' }, 'From whom (optional)'), el, h('p', { className: 'sub' }, 'For a lump sum someone paid for coffee they did not track.'));
+    };
     const cats = [...new Set(['Filters', 'Equipment', 'Other', d.old?.category].filter(Boolean))].map(c => [c, c]);
     switch (d.type) {
       case 'cups': return cupsFields();
       case 'purchase': return [date(), kgField(), text('paid', 'Paid, €', { hint: HINT.paid }), more('Discount and note', text('discount', 'Discount, €', { hint: HINT.discount }), note())];
       case 'weigh': return [date(), kgField(HINT.weigh), more('Note', note())];
       case 'expense': return [chips('category', 'What for', cats), text('amount', 'Amount, €'), date(), more('Note', note())];
-      case 'income': return [text('amount', 'Amount, €'), date(), more('Note', note())];
+      case 'income': return [text('amount', 'Amount, €'), fromField(), date(), more('Note', note())];
       case 'adjust': return [chips('sign', 'What happened', [['used', 'Used'], ['back', 'Added back']]), kgField(HINT.adjust), date(), more('Note', note())];
       default: return [];
     }
@@ -308,6 +314,8 @@ export function entryDialog(ctx) {
     if (d.type === 'purchase') { e.paid = n('paid'); e.discount = v.discount.trim() ? n('discount') : 0; }
     if (d.type === 'expense') e.category = v.category;
     if (['expense', 'income'].includes(d.type)) e.amount = n('amount');
+    // undefined, not '', so an edit that clears it drops the field.
+    if (d.type === 'income') e.payer = v.from || undefined;
     e.note = (v.note || '').trim();
     for (const { field, message } of M.check(e)) if (!errors[field] && !(field === 'payer' && errors.newpayer)) errors[field] = message;
     // With euros typed, the cups box only follows; its problems are the amount's.
@@ -346,7 +354,7 @@ export function entryDialog(ctx) {
       purchase: () => `${+e.kg.toFixed(2)} kg for ${eur(e.paid)} = ${eur(e.paid / e.kg)} per kg, ${day}`,
       weigh: () => `${kg(e.kg)} on ${day}` + (est == null ? '' : `. The estimate for that day is ${kg(est)}.`),
       expense: () => `${e.category}, ${eur(e.amount)}, ${day}`,
-      income: () => `${eur(e.amount)} in, ${day}`,
+      income: () => `${eur(e.amount)} in${e.payer ? ' from ' + e.payer : ''}, ${day}`,
       adjust: () => `${kg(Math.abs(e.kg))} ${e.kg < 0 ? 'used' : 'added back'}, ${day}`,
     }[e.type]() + (later && '.' + later);
   }

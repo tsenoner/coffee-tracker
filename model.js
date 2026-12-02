@@ -156,6 +156,22 @@ export function payerFor(payers, name, typed) {
   return name === typed ? { payer: name, added: true } : { missing: name };
 }
 
+// How long the beans last at the last year's pace. Use over the year is the stock a year ago, plus what was
+// bought since, minus the stock now, so weigh-ins, known use and unrecorded cups all count.
+export function runway(d, today) {
+  const pts = stockSeries(d, today).points.filter(p => p.date <= today), now = pts.at(-1);
+  if (!now) return { usedKg: 0, perMonth: 0, until: null };
+  const first = pts.find(p => p.date >= iso(utc(today) - 365 * DAY)) || pts[0], days = (utc(today) - utc(first.date)) / DAY;
+  const used = first.kg + sum(of(d, 'purchase').filter(e => e.date > first.date && e.date <= today), e => e.kg) - now.kg, perDay = days > 0 ? used / days : 0;
+  return { usedKg: used, perMonth: perDay * 365 / 12, until: perDay > 0 && now.kg > 0 ? iso(utc(today) + Math.round(now.kg / perDay) * DAY) : null };
+}
+// Lump sums paid for coffee nobody tracked: other income that names who paid, per person.
+export function lumpSums(d) {
+  const out = Object.create(null);
+  for (const e of of(d, 'income')) if (e.payer) out[e.payer] = round2((out[e.payer] || 0) + e.amount);
+  return { ...out };
+}
+
 // A payment that also settles what the payer owes: their unpaid cups, and the cents left for new cups.
 // restCents below 0 means the payment does not cover the debt.
 export function settlement(d, payer, paidCents) {
@@ -181,6 +197,12 @@ export function monthsText(ms) {
   if (a === z) return monthText(a);
   if (ms.every((m, i) => !i || m === nextMonth(ms[i - 1]))) return `${y(a) === y(z) ? monthName(a, 'long') : monthText(a)} to ${monthText(z)}`;
   return ms.map((m, i) => monthName(m, 'short') + (ms[i + 1] && y(ms[i + 1]) === y(m) ? '' : ' ' + y(m))).join(', ');
+}
+
+// The letters in a person's circle: first and last initial, or the start of a one-word name ("Ga" for Gagneurlab).
+export function initials(name) {
+  const w = String(name).trim().split(/\s+/);
+  return w.length > 1 ? ([...w[0]][0] + [...w.at(-1)][0]).toUpperCase() : [...w[0]].slice(0, 2).join('');
 }
 
 // Labels where space is tight: "Michael Heinzinger" becomes "MH". One-word names stay as they are,

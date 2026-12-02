@@ -1,6 +1,7 @@
 // The four views. Each returns nodes; nothing here saves or changes data.
 import * as M from './model.js';
 import { h, table, timeChart } from './charts.js';
+import { quickBar, settleFrom } from './quick.js';
 
 export const eur = v => (v < -0.004 ? '−' : '') + '€' + Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const kg = v => (v < -0.004 ? '−' : '') + Math.abs(v).toFixed(2) + ' kg';
@@ -19,6 +20,7 @@ const numbers = (...a) => h('details', {}, h('summary', {}, 'Show the numbers'),
 export function describe(e) {
   if (e.type === 'cups') return `${e.payer}, ${cupsText(M.cupsOf(e))}`;
   if (e.type === 'purchase') return `Beans bought, ${+e.kg.toFixed(2)} kg`;
+  if (e.type === 'income' && e.payer) return `${e.payer}, other income`;
   return e.type === 'expense' ? e.category : M.NAMES[e.type];
 }
 function details(e) {
@@ -55,25 +57,59 @@ function from(ctx) {
 const showAll = ctx => () => { ctx.state.range = 'all'; ctx.render(); document.getElementById('period')?.focus(); };
 const nothing = text => h('p', { className: 'empty' }, text);
 
+// "mid-April": a date said the way people plan, not to the day.
+function about(iso, today) {
+  const d = +iso.slice(8), ym = iso.slice(0, 7), name = M.monthText(ym);
+  if (ym >= `${+today.slice(0, 4) + 1}${today.slice(4, 7)}`) return name; // a year or more away: month and year
+  return `${d <= 10 ? 'early' : d <= 20 ? 'mid' : 'late'}-${name.replace(/ \d+$/, '')}`;
+}
+// How long the beans last at this year's pace, on a strip of months from now.
+function runwayStrip(data, today, s) {
+  const r = M.runway(data, today);
+  if (!r.until || s.stock <= 0) return h('p', { className: 'sub' }, s.stock <= 0 ? 'No beans left in the estimate.' : 'Not enough history yet to say how long the beans last.');
+  const months = []; for (let m = today.slice(0, 7); months.length < 8 && m <= M.nextMonth(r.until.slice(0, 7)); m = M.nextMonth(m)) months.push(m);
+  const span = ms(M.nextMonth(months.at(-1)) + '-01') - ms(months[0] + '-01'), fill = Math.min(1, (ms(r.until) - ms(today)) / span);
+  const bar = h('div'); bar.style.width = (fill * 100).toFixed(1) + '%';
+  const ticks = h('div', { className: 'ticks', 'aria-hidden': 'true' }, months.map(m => h('span', {}, M.monthShort(m).replace(/ \d+$/, ''))));
+  ticks.style.gridTemplateColumns = `repeat(${months.length}, minmax(0, 1fr))`;
+  return h('div', { className: 'runway' }, h('div', { className: 'track', 'aria-hidden': 'true' }, bar), ticks,
+    h('p', { className: 'sub' }, `${kg(s.stock)} at this year’s pace: ${r.usedKg.toFixed(1)} kg used in the last 12 months, about ${r.perMonth.toFixed(1)} kg a month.`));
+}
+const ledgerWho = e => e.type === 'cups' || (e.type === 'income' && e.payer) ? e.payer : e.type === 'expense' ? e.category : e.type === 'purchase' ? 'Beans bought' : M.NAMES[e.type];
+function ledgerWhat(e) {
+  if (e.type === 'cups') return `${cupsText(M.cupsOf(e))} for ${M.monthsText(e.months)}, ${e.paid_on ? 'paid' : 'not paid yet'}`;
+  if (e.type === 'purchase') return `${+e.kg.toFixed(2)} kg${e.discount ? `, ${eur(e.discount)} discount` : ''}`;
+  if (e.type === 'weigh') return `${kg(e.kg)} of beans left`;
+  if (e.type === 'adjust') return e.note || (e.kg < 0 ? 'Used' : 'Added back');
+  return e.note || (e.type === 'income' ? 'Other income' : '');
+}
+function ledgerRow(e) {
+  return h('li', {}, h('a', { href: '#/edit/' + e.id }, h('span', { className: 'w' }, M.dayText(M.entryDate(e)).replace(/ \d+$/, '')), h('span', { className: 't' }, ledgerWho(e)),
+    h('span', { className: 'd' }, ledgerWhat(e)), h('span', { className: 'a' }, e.type === 'weigh' || e.type === 'adjust' ? '' : amount(e))));
+}
+
 export function overview(ctx) {
-  const { data } = ctx.state;
-  if (!data.entries.length) return [h1('Overview'), h('div', { className: 'empty' }, h('p', {}, 'No entries yet.'), h('a', { className: 'more', href: '#/add' }, 'Add the first entry'))];
-  const s = M.summary(data, ctx.today()), owed = owedList(data), up = s.beforeOwn, even = Math.abs(up) < 0.5;
-  const latest = newest(data).filter(e => !isOwed(e)).slice(0, 4);
-  return [h1('Overview'),
-    h('div', { className: 'top' },
-      h('section', { className: 'hero', 'aria-label': 'Result' },
-        h('p', {}, h('span', { className: 'say' }, even ? 'The coffee fund is breaking even' : `The coffee fund is ${up > 0 ? 'ahead' : 'behind'} by `), h('b', {}, even ? eur(up) : eur(Math.abs(up)))),
-        h('p', { className: 'sub' }, 'Earned on recorded cups, all time. Before unrecorded coffee.'),
-        h('a', { className: 'more', href: '#/money' }, 'How that adds up')),
-      h('a', { className: 'tile', href: '#/money' }, h('span', {}, 'Cash'), h('b', {}, eur(s.cash)), h('span', { className: 'sub' }, 'Paid in minus spent, all time')),
-      h('a', { className: 'tile', href: '#/beans' }, h('span', {}, 'Beans left'), h('b', {}, kg(s.stock)),
-        h('span', { className: 'sub' }, s.stock < 0 ? 'Below zero: a purchase or weigh-in is missing.' : `Estimate. ${cupsLeft(data, s.stock)}, ${s.lastWeigh ? 'weighed ' + M.dayText(s.lastWeigh.date) : 'never weighed'}`))),
-    h('div', { className: 'two' },
-      h('section', { className: 'stack' }, h('div', { className: 'head' }, h('h2', { id: 'owedH', tabIndex: -1 }, 'Still owed'), owed.length > 0 && h('span', { className: 'num' }, eur(s.owed))),
-        owed.length ? list(ctx, owed.slice(0, 5)) : nothing('Nobody owes anything.'),
-        owed.length > 5 && h('a', { className: 'more', href: '#/entries?show=owed' }, `All ${owed.length} owed`)),
-      h('section', { className: 'stack' }, head('Latest', h('a', { className: 'more', href: '#/entries' }, 'All entries')), list(ctx, latest)))];
+  const { data } = ctx.state, today = ctx.today(), s = M.summary(data, today), r = M.runway(data, today);
+  const owedBy = Object.create(null);
+  for (const e of data.entries) if (isOwed(e)) owedBy[e.payer] = (owedBy[e.payer] || 0) + Math.round(e.amount * 100);
+  const owers = Object.entries(owedBy).sort((a, b) => b[1] - a[1]);
+  const cell = (k, v, sub, href, cls = '') => h(href ? 'a' : 'div', { className: 'n ' + cls, href }, h('span', { className: 'k' }, k), h('b', {}, v), h('span', { className: 'sub' }, sub));
+  return [h('h1', { id: 'h1', tabIndex: -1, className: 'sr' }, 'Ledger'),
+    h('section', { className: 'numbers', 'aria-label': 'The numbers' },
+      cell('Coffee fund', eur(s.position), `${s.position < 0 ? 'behind' : 'ahead'}: how that adds up`, '#/money', 'fund'),
+      cell('Cash', eur(s.cash), 'paid in minus spent'),
+      cell('Still owed', eur(s.owed), owers.length ? `by ${owers.length === 1 ? '1 person' : owers.length + ' people'}` : 'nobody owes anything'),
+      cell('Beans', `${s.stock.toFixed(1)} kg`, s.stock <= 0 ? 'none left in the estimate' : r.until ? `≈ ${Math.round(s.stock * 1000 / data.settings.dose)} cups, until about ${about(r.until, today)}` : cupsLeft(data, s.stock), '#/beans')),
+    quickBar(ctx),
+    h('div', { className: 'ledger-cols' },
+      h('section', { className: 'stack' }, head('Ledger', h('a', { className: 'more', href: '#/entries' }, 'All entries')),
+        data.entries.length ? h('ul', { className: 'ledger' }, newest(data).slice(0, 8).map(ledgerRow)) : nothing('No entries yet. The first payment or tally goes in the bar above.')),
+      h('div', { className: 'stack' },
+        h('section', { className: 'stack' }, h('div', { className: 'head' }, h('h2', { id: 'owedH', tabIndex: -1 }, 'Still owed'), h('span', { className: 'sub' }, owers.length ? 'Click someone to settle up.' : '')),
+          owers.length ? h('ul', { className: 'owers' }, owers.map(([p, c]) => h('li', {}, h('button', { type: 'button', 'aria-label': `Settle up with ${p}, ${eur(c / 100)}`, onclick: () => settleFrom(ctx, p, c) },
+            h('span', { className: 'ini', 'aria-hidden': 'true' }, M.initials(p)), h('span', { className: 'sub' }, p.split(' ')[0]), h('b', {}, eur(c / 100))))))
+            : nothing('Nobody owes anything.')),
+        h('section', { className: 'stack' }, h('h2', {}, r.until && s.stock > 0 ? `Beans last until about ${about(r.until, today)}` : 'Beans'), runwayStrip(data, today, s))))];
 }
 
 export function money(ctx) {
@@ -84,41 +120,41 @@ export function money(ctx) {
   const spent = [['Beans', s.spentBeans], ...Object.entries(s.cat)].sort((a, b) => b[1] - a[1]), max = Math.max(...spent.map(x => x[1]), 0.01);
   const bar = v => { const d = h('div'); d.style.width = (v / max * 100).toFixed(1) + '%'; return h('div', { className: 'track', 'aria-hidden': 'true' }, v > 0 && d); };
   const all = h('span', { className: 'sub' }, 'All time');
-  return [h1('Money'),
-    h('div', { className: 'two' },
+  const running = h('section', { className: 'surface stack' }, head('Running result', res.length > 0 && h('b', {}, eur(res.at(-1).total) + ' now')),
+    h('p', { className: 'sub' }, 'Earned on recorded cups over all time, by month. Above zero is ahead.'),
+    timeChart(res.map(x => ({ t: ms(x.month + '-01'), y: x.total, read: `${M.monthText(x.month)}: ${eur(x.total)}, ${x.change >= 0 ? '+' : ''}${eur(x.change)} that month` })),
+      { title: res.length ? `Running result, ${M.monthText(res[0].month)} to ${M.monthText(res.at(-1).month)}, now ${eur(res.at(-1).total)}` : '', fmt: eurAxis, onAll: showAll(ctx) }),
+    h('p', { className: 'sub' }, 'Uses the average price of all beans bought, so a new purchase can shift earlier months. Leaves out unrecorded coffee and other income.'),
+    res.length > 0 && numbers('Running result by month', ['Month', 'Change', 'Total'], res.map(x => [M.monthShort(x.month), eur(x.change), eur(x.total)]).reverse()));
+  return [h('div', { className: 'head' }, h1('Money'), period(ctx)),
+    h('div', { className: 'grid2' }, running,
       h('section', { className: 'surface stack', id: 'adds' }, head('How that adds up', all),
         h('dl', { className: 'steps' }, step('Cups, including unpaid', s.cupMoney), step('Beans in those cups', -s.beanCost), Object.entries(s.cat).map(([k, v]) => step(k, -v)), step('Earned on recorded cups', s.beforeOwn, true),
           step('Unrecorded coffee and known use', s.unrecordedCost), step('Other income', s.income), step('Position now', s.position, true)),
         h('p', { className: 'sub' }, 'Position is cash, plus money owed, plus beans left at cost.')),
       h('section', { className: 'surface stack' }, head('Spending', all.cloneNode(true)),
         h('ul', { className: 'spend' }, spent.map(([k, v]) => h('li', {}, h('span', {}, k), h('span', {}, eur(v)), bar(v))), h('li', { className: 'total' }, h('span', {}, 'Total'), h('span', {}, eur(s.spentBeans + s.expenses)))),
-        h('div', { className: 'actions' }, h('a', { className: 'more', href: '#/entries?show=spending' }, 'See all spending'), h('a', { className: 'more', href: '#/add/expense' }, 'Add a cost')))),
-    h('div', { className: 'head' }, h('h2', {}, 'Over time'), period(ctx)),
-    h('section', { className: 'surface stack' }, h('h3', {}, 'Running result'),
-      timeChart(res.map(x => ({ t: ms(x.month + '-01'), y: x.total, read: `${M.monthText(x.month)}: ${eur(x.total)}, ${x.change >= 0 ? '+' : ''}${eur(x.change)} that month` })),
-        { title: res.length ? `Running result, ${M.monthText(res[0].month)} to ${M.monthText(res.at(-1).month)}, now ${eur(res.at(-1).total)}` : '', fmt: eurAxis, onAll: showAll(ctx) }),
-      h('p', { className: 'sub' }, 'Uses the average price of all beans bought, so a new purchase can shift earlier months. Leaves out unrecorded coffee and other income.'),
-      res.length > 0 && numbers('Running result by month', ['Month', 'Change', 'Total'], res.map(x => [M.monthShort(x.month), eur(x.change), eur(x.total)]).reverse())),
-    cupsTable(ctx, f)];
+        h('div', { className: 'actions' }, h('a', { className: 'more', href: '#/entries?show=spending' }, 'See all spending'), h('a', { className: 'more', href: '#/add/expense' }, 'Add a cost'))),
+      cupsGrid(ctx, f))];
 }
-function cupsTable(ctx, f) {
-  const by = M.cupsByPayerMonth(ctx.state.data), months = [...new Set(Object.values(by).flatMap(o => Object.keys(o)))].filter(m => m >= f).sort().reverse();
-  const total = p => sum(months, m => by[p][m] || 0), payers = Object.keys(by).filter(p => total(p)).sort((a, b) => total(b) - total(a));
-  const max = Math.max(1, ...payers.flatMap(p => months.map(m => by[p][m] || 0))), n = v => v ? String(Math.round(v)) : '';
-  const cell = v => { const s = h('td', {}, n(v)); if (v) s.style.background = `color-mix(in srgb, var(--s1) ${Math.round(4 + v / max * 21)}%, var(--surface))`; return s; };
-  const short = M.shortNames(payers), col = p => h('th', { scope: 'col' }, short[p] === p ? p : [h('abbr', { title: p, 'aria-hidden': 'true' }, short[p]), h('span', { className: 'sr' }, p)]);
-  const body = h('tbody'), LIMIT = 12;
-  const fill = k => body.replaceChildren(...months.slice(0, k).map(m => h('tr', {}, h('th', { scope: 'row' }, M.monthShort(m)), payers.map(p => cell(by[p][m])), h('td', {}, n(sum(payers, p => by[p][m] || 0))))));
-  fill(LIMIT);
-  const more = months.length > LIMIT && h('button', { type: 'button', className: 'link', onclick: ev => { fill(months.length); ev.target.remove(); body.rows[LIMIT].cells[0].tabIndex = -1; body.rows[LIMIT].cells[0].focus(); } }, `Show all ${months.length} months`);
-  return h('section', { className: 'surface stack' }, h('h3', {}, 'Cups by payer and month'),
-    months.length ? h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Cups by payer and month' }, h('table', { className: 'grid-months' }, h('caption', { className: 'sr' }, 'Cups by payer and month, by the month drunk'),
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Month'), payers.map(col), h('th', { scope: 'col' }, 'Total'))), body,
-      h('tfoot', {}, h('tr', { className: 'total' }, h('th', { scope: 'row' }, 'Total'), payers.map(p => h('td', {}, n(total(p)))), h('td', {}, n(sum(payers, total)))))))
-      : h('p', {}, 'Nothing in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')),
-    more);
+// Cups per person over the last six months of the period, darker for more. Lump sums for coffee nobody wrote
+// down get their own column as an estimate, so a €20 for "everything so far" shows up without inventing months.
+function cupsGrid(ctx, f) {
+  const data = ctx.state.data, by = M.cupsByPayerMonth(data), lumps = M.lumpSums(data), price = data.settings.price;
+  const months = [...new Set(Object.values(by).flatMap(o => Object.keys(o)))].filter(m => m >= f).sort().slice(-6);
+  const total = p => sum(months, m => by[p]?.[m] || 0), people = [...new Set([...Object.keys(by).filter(p => total(p)), ...Object.keys(lumps)])].sort((a, b) => total(b) - total(a));
+  const max = Math.max(1, ...people.flatMap(p => months.map(m => by[p]?.[m] || 0)));
+  const heat = v => { const c = h('td', {}, v ? String(Math.round(v)) : ''); if (v) c.style.background = `rgb(var(--heat) / ${(0.14 + v / max * 0.6).toFixed(2)})`; return c; };
+  const hasLumps = Object.keys(lumps).length > 0;
+  return h('section', { className: 'surface stack wide' }, h('h2', {}, 'Cups by person and month'),
+    h('p', { className: 'sub' }, `By the month drunk; darker means more cups.${hasLumps ? ' Earlier, untracked: lump sums for coffee nobody wrote down, as cups at today’s price.' : ''}`),
+    months.length || hasLumps ? h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Cups by person and month' },
+      h('table', { className: 'heat' }, h('caption', { className: 'sr' }, 'Cups by person and month, by the month drunk'),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Who'), months.map(m => h('th', { scope: 'col' }, M.monthShort(m).replace(/ \d+$/, ''))), hasLumps && h('th', { scope: 'col' }, 'Earlier, untracked'))),
+        h('tbody', {}, people.map(p => h('tr', {}, h('th', { scope: 'row' }, p), months.map(m => heat(by[p]?.[m] || 0)),
+          hasLumps && h('td', { className: lumps[p] ? 'est' : '' }, lumps[p] ? `≈ ${Math.round(lumps[p] / price)}` : ''))))))
+      : h('p', {}, 'Nothing in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')));
 }
-
 export function beans(ctx) {
   const { data } = ctx.state, f = from(ctx), today = ctx.today();
   const s = M.summary(data, today), st = M.stockSeries(data, today), addWeigh = t => h('a', { className: 'more', href: '#/add/weigh' }, t);
@@ -129,9 +165,13 @@ export function beans(ctx) {
   const verdict = g && `Between ${M.dayText(g.from)} and ${M.dayText(g.to)}, ` + (Math.abs(g.unrecorded) < 0.05 ? 'use matches what was recorded.' : g.unrecorded > 0
     ? `${kg(g.unrecorded)} more was used than recorded, about ${cups(g.unrecorded)} cups.` : `${kg(-g.unrecorded)} less was used than recorded. Check the weigh-ins.`);
   const priceRead = p => `${M.dayText(p.date)}: ${eur(p.perKg)} per kg${p.listPerKg > p.perKg + .005 ? ` (${eur(p.listPerKg)} before discount)` : ''}, ${+p.kg.toFixed(2)} kg for ${eur(p.paid)}${p.note ? ', ' + p.note : ''}`;
-  return [h1('Beans'),
-    h('div', { className: 'head' }, h('div', {}, h('h2', {}, kg(s.stock) + ' left (estimate)'),
-      h('p', { className: 'sub' }, s.stock < 0 ? 'Below zero: a purchase or weigh-in is missing.' : `${cupsLeft(data, s.stock)}. ${s.lastWeigh ? `Weighed ${M.dayText(s.lastWeigh.date)}.` : 'Never weighed.'}`), h('p', {}, addWeigh('Add a weigh-in'))), period(ctx)),
+  const rw = M.runway(data, today);
+  return [h('div', { className: 'head' }, h1('Beans'), period(ctx)),
+    h('div', { className: 'grid2' },
+      h('section', { className: 'surface stack' }, h('h2', {}, kg(s.stock) + ' left'),
+        h('p', { className: 'sub' }, s.stock < 0 ? 'Below zero: a purchase or weigh-in is missing.' : `Estimate. ${cupsLeft(data, s.stock)}. ${s.lastWeigh ? `Weighed ${M.dayText(s.lastWeigh.date)}.` : 'Never weighed.'}`),
+        addWeigh('Add a weigh-in')),
+      h('section', { className: 'surface stack' }, h('h2', {}, rw.until && s.stock > 0 ? `Last until about ${about(rw.until, today)}` : 'How long they last'), runwayStrip(data, today, s))),
     h('section', { className: 'surface stack' }, h('div', { className: 'head' }, h('h3', {}, 'Beans in stock'), h('div', { className: 'legend' }, pts.some(p => p.bought) && h('span', { className: 'bought' }, 'bought'), pts.some(p => p.weighed) && h('span', { className: 'weighed' }, 'weighed'))),
       timeChart(pts.map(p => ({ t: ms(p.date), y: p.kg, dot: p.weighed ? 2 : p.bought ? 1 : 0, read: `${M.dayText(p.date)}: ${kg(p.kg)}${p.bought ? `, bought ${+p.bought.toFixed(2)} kg` : ''}${p.weighed ? ', weighed' : ''}` })),
         { title: pts.length ? `Beans in stock, ${M.dayText(pts[0].date)} to ${M.dayText(pts.at(-1).date)}, now ${kg(pts.at(-1).kg)}` : '', fmt: (v, d) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + ' kg', onAll: showAll(ctx) }),
