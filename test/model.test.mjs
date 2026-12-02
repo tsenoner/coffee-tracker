@@ -15,6 +15,13 @@ test('unpaid cups are owed, not cash', () => { const s = M.summary(base([cups('2
 test('discount is in list price only', () => { const p = M.purchases(base([{ type: 'purchase', date: '2026-01-01', kg: 6, paid: 103, discount: 10 }]))[0]; near(p.perKg, 103 / 6); near(p.listPerKg, 113 / 6); });
 test('multi-month cups split evenly', () => near(M.cupsByPayerMonth(base([cups(['2026-01', '2026-03'], 12)])).A['2026-03'], 10));
 test('parseNum', () => { assert.equal(M.parseNum('1,5'), 1.5); assert.equal(M.parseNum('x'), null); assert.equal(M.parseNum(''), null); });
+test('amountFor: cups times price, or the euros as typed', () => {
+  assert.equal(M.amountFor(30.5, 'cups', .6), 18.3); assert.equal(M.amountFor(18.3, 'eur', .6), 18.3);
+  assert.equal(M.amountFor(8.9, 'eur', .6), 8.9); near(M.cupsOf({ amount: M.amountFor(8.9, 'eur', .6), price: .6 }), 14.8333, 1e-4);
+});
+test('switchUnit converts the typed number, to 2 decimals', () => {
+  assert.equal(M.switchUnit(30.5, 'eur', .6), 18.3); assert.equal(M.switchUnit(18.3, 'cups', .6), 30.5); assert.equal(M.switchUnit(8.9, 'cups', .6), 14.83);
+});
 test('empty data works', () => { const s = M.summary(base([]), '2026-01-01'); near(s.cash, 0); assert.deepEqual(M.resultSeries(base([])), []); });
 test('validate', () => { assert.ok(M.validate({ type: 'cups', months: [] })); assert.equal(M.validate({ ...cups('2026-01', 6) }), null); });
 test('demo is consistent', () => demoData().entries.forEach(e => assert.equal(M.validate(e), null)));

@@ -14,6 +14,10 @@ export function rollDefaults(v, was, now) {
   return out;
 }
 export const round2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
+// What a cups entry charges, from a number typed as cups or as the euros paid.
+export const amountFor = (x, unit, price) => round2(unit === 'eur' ? x : x * price);
+// The same quantity in the other unit, for when the field switches between cups and euros.
+export const switchUnit = (x, to, price) => +(to === 'eur' ? x * price : x / price).toFixed(2);
 export const cupsOf = e => e.amount / e.price;
 export const listPrice = p => p.paid + (p.discount || 0);
 const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);

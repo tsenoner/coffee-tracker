@@ -13,7 +13,7 @@ const HINT = {
 const numText = x => x == null ? '' : String(x);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // Fields that only make sense together.
-const GROUPS = [['payer', 'newpayer'], ['month', 'from', 'to'], ['pay', 'paid_on']];
+const GROUPS = [['payer', 'newpayer'], ['month', 'from', 'to'], ['pay', 'paid_on'], ['cups', 'unit']];
 const price = p => +p.toFixed(2) === p ? eur(p) : '€' + p;
 
 export function entryDialog(ctx) {
@@ -26,7 +26,7 @@ export function entryDialog(ctx) {
     const v = { note: old?.note || '' }, on = old?.date || ctx.today();
     const draft = { key, type, old, id: old ? old.id : crypto.randomUUID(), v, touched: new Set(), dirty: false, errors: {}, open: false, alert: '', restored: false, count: null };
     if (type === 'cups') {
-      Object.assign(v, { payer: old?.payer || '', newpayer: '', cups: old ? numText(+M.cupsOf(old).toFixed(2)) : '', price: String(old?.price ?? data().settings.price), pay: !old ? 'today' : old.paid_on ? 'day' : 'no', paid_on: old?.paid_on || '' });
+      Object.assign(v, { payer: old?.payer || '', newpayer: '', cups: old ? numText(+M.cupsOf(old).toFixed(2)) : '', unit: 'cups', price: String(old?.price ?? data().settings.price), pay: !old ? 'today' : old.paid_on ? 'day' : 'no', paid_on: old?.paid_on || '' });
       const guess = M.guessMonth(data(), v.payer, thisM());
       v.from = old?.months[0] || guess; v.to = old?.months.at(-1) || guess;
       v.month = v.from === v.to && [M.prevMonth(thisM()), thisM()].includes(v.from) ? v.from : old ? 'other' : guess;
@@ -114,6 +114,17 @@ export function entryDialog(ctx) {
     const last = mine.flatMap(e => e.months).sort().at(-1);
     return last ? `${p}’s last recorded month: ${M.monthText(last)}.` : null;
   }
+  // Cups, or the euros paid: people often hand over an amount, not a count.
+  function amountField() {
+    const v = d.v, eurs = v.unit === 'eur', to = eurs ? 'cups' : 'eur', f = text('cups', eurs ? 'Amount paid, €' : 'Cups');
+    const swap = () => {
+      const x = M.parseNum(v.cups), p = M.parseNum(v.price);
+      if (x !== null && p > 0) v.cups = numText(M.switchUnit(x, to, p));
+      v.unit = to; touch('unit'); render(); $('f_cups').focus();
+    };
+    f.querySelector('input').after(h('button', { type: 'button', className: 'link', id: 'f_unit', onclick: swap }, eurs ? 'Enter cups instead' : 'Enter euros instead'));
+    return f;
+  }
   function cupsFields() {
     const v = d.v, tm = thisM(), list = [...new Set([M.prevMonth(tm), tm, ...(d.old || v.month === 'other' ? [] : [v.month])])].sort(), info = monthInfo();
     const name = m => m.slice(0, 4) === tm.slice(0, 4) ? M.monthText(m).replace(/ \d+$/, '') : M.monthText(m);
@@ -129,7 +140,7 @@ export function entryDialog(ctx) {
       if (o && kept() && o.some((m, i) => i && m !== M.nextMonth(o[i - 1]))) pick.append(h('p', { className: 'sub' }, `Covers ${M.monthsText(o)}. Changing a month replaces this with every month in between.`));
     }
     if (info) pick.append(h('p', { className: 'sub' }, info));
-    out.push(pick, text('cups', 'Cups'), chips('pay', 'Payment', [['today', 'Paid today'], ['day', 'Another day'], ['no', 'Not paid']]));
+    out.push(pick, amountField(), chips('pay', 'Payment', [['today', 'Paid today'], ['day', 'Another day'], ['no', 'Not paid']]));
     if (v.pay === 'day') out.push(text('paid_on', 'Paid on', { date: true }));
     out.push(more('Price and note', text('price', 'Price per cup, €'), note()));
     return out;
@@ -194,8 +205,8 @@ export function entryDialog(ctx) {
       if (v.payer === '+' && !typed) errors.newpayer = 'Enter the new name.';
       e.months = months();
       if (v.month === 'other' && v.to < v.from) errors.months = 'The last month is before the first.';
-      e.price = n('price'); e.amount = M.round2(n('cups') * e.price);
-      if (d.old && n('cups') === +M.cupsOf(d.old).toFixed(2) && e.price === d.old.price) e.amount = d.old.amount;
+      e.price = n('price'); e.amount = M.amountFor(n('cups'), v.unit, e.price);
+      if (d.old && v.unit !== 'eur' && n('cups') === +M.cupsOf(d.old).toFixed(2) && e.price === d.old.price) e.amount = d.old.amount;
       e.paid_on = v.pay === 'no' ? null : v.pay === 'today' ? ctx.today() : v.paid_on || null;
       if (v.pay === 'day' && !v.paid_on) errors.paid_on = 'Choose the day it was paid, or choose Not paid.';
     } else e.date = v.date;
@@ -206,6 +217,7 @@ export function entryDialog(ctx) {
     if (['expense', 'income'].includes(d.type)) e.amount = n('amount');
     e.note = (v.note || '').trim();
     for (const { field, message } of M.check(e)) if (!errors[field] && !(field === 'payer' && errors.newpayer)) errors[field] = message;
+    if (d.type === 'cups' && v.unit === 'eur' && errors.cups) errors.cups = 'Enter the amount paid, above 0.';
     return { e, errors };
   }
   function estimate(date) {
