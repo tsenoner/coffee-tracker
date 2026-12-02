@@ -36,7 +36,7 @@ function toast(text, { rec, link } = {}) {
 // make(current) returns the new entry, or null to delete it. It can run more than once.
 // Saves that GitHub did not answer, with the state from before the first attempt.
 const unanswered = new Map();
-async function commit({ id, add, message, make }) {
+async function commit({ id, add, message, make, newPayer = null }) {
   if (state.busy) return { ok: false, message: 'Another change is still being saved.' };
   state.busy = true;
   const key = `${add ? 'Add' : message} ${id}`, at = state.data.entries.findIndex(e => e.id === id);
@@ -48,8 +48,9 @@ async function commit({ id, add, message, make }) {
       const i = d.entries.findIndex(e => e.id === id), cur = i < 0 ? null : d.entries[i], retry = first.sent.some(x => same(x.after, cur)), next = make(clone(cur), retry);
       rec = { id, before: add && (retry || !cur) ? null : clone(retry ? first.local : cur || first.local), after: null, index: i < 0 || retry ? first.index : i, payer: null };
       if (next?.type === 'cups' && !d.payers.includes(next.payer)) {
-        const known = d.payers.find(p => p.toLowerCase() === next.payer.toLowerCase());
-        if (known) next.payer = known; else { d.payers.push(next.payer); rec.payer = next.payer; }
+        const p = M.payerFor(d.payers, next.payer, newPayer);
+        if (p.missing) throw stale(`“${p.missing}” is no longer a name in the ledger. The list is up to date now: choose the name again.`);
+        next.payer = p.payer; if (p.added) { d.payers.push(p.payer); rec.payer = p.payer; }
       } else if (retry && next && first.sent.some(x => x.payer === next.payer)) rec.payer = next.payer;
       if (next) { if (cur) d.entries[i] = next; else d.entries.push(next); } else if (cur) d.entries.splice(i, 1);
       // A corrected name must not leave the unanswered one behind.

@@ -134,6 +134,15 @@ export function check(e) {
 }
 export const validate = e => check(e)[0]?.message ?? null;
 
+// The payer a cups entry is saved under. A name not in the ledger is only added when it was typed as a new
+// name; otherwise it comes from an outdated list (a renamed person) and must be chosen again.
+export function payerFor(payers, name, typed) {
+  if (payers.includes(name)) return { payer: name };
+  const known = payers.find(p => p.toLowerCase() === name.toLowerCase());
+  if (known) return { payer: known };
+  return name === typed ? { payer: name, added: true } : { missing: name };
+}
+
 // The month after this payer's latest recorded one, unless that was long ago.
 export function guessMonth(d, payer, thisM) {
   const last = prevMonth(thisM), got = of(d, 'cups').filter(e => e.payer === payer).flatMap(e => e.months).sort();

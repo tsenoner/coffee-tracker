@@ -238,7 +238,11 @@ export function entryDialog(ctx) {
     if (r.ok) { drafts.delete(draft.key); if (here) ctx.close(); else if (dlg.open) render(); done(r.rec); return; }
     draft.alert = r.uncertain ? `GitHub did not answer. It may have been saved. ${again}` : `${r.message} Nothing was saved.${r.expired ? ' Lock and open again with a new token.' : ''}`;
     draft.dirty = true;
-    if (r.stale) { const next = rebase(draft); if (here) d = next; }
+    if (r.stale) {
+      const next = rebase(draft); if (here) d = next;
+      // A name that is no longer in the ledger must be chosen again.
+      if (next.type === 'cups' && next.v.payer && next.v.payer !== '+' && !data().payers.includes(next.v.payer)) next.v.payer = '';
+    }
     if (here) { render(); body.scrollTop = 0; if (at) ($(at) || $('entrySave')).focus({ preventScroll: true }); }
     else { if (dlg.open) render(); ctx.toast(draft.alert, { link: ['Open draft', draft.old ? '#/edit/' + draft.id : '#/add/' + draft.type] }); }
   }
@@ -267,8 +271,9 @@ export function entryDialog(ctx) {
     const { e, errors } = read();
     if (Object.keys(errors).length) { d.errors = errors; return showErrors(); }
     const what = describe(e) + (e.type === 'cups' ? ', ' + eur(e.amount) : e.type === 'purchase' ? ', ' + eur(e.paid) : ['expense', 'income'].includes(e.type) ? ', ' + eur(e.amount) : ', ' + kg(Math.abs(e.kg)));
-    if (old) run({ id, message: 'Edit ' + type, make: (cur, retry) => { if (!cur) throw gone(); if (!same(cur, old) && !retry) throw changed(); return { ...cur, ...e, id }; } }, rec => ctx.toast(`Changed: ${what}.`, { rec }));
-    else run({ id, add: true, message: 'Add ' + type, make: (cur, retry) => { if (cur && !retry) throw changed(); return { id, ...e }; } }, rec => ctx.toast(`Added: ${what}.`, { rec, link: ['Add another', '#/add/' + type] }), 'Press Save again: it will not be added twice.');
+    const newPayer = e.type === 'cups' && d.v.payer === '+' ? e.payer : null;
+    if (old) run({ id, newPayer, message: 'Edit ' + type, make: (cur, retry) => { if (!cur) throw gone(); if (!same(cur, old) && !retry) throw changed(); return { ...cur, ...e, id }; } }, rec => ctx.toast(`Changed: ${what}.`, { rec }));
+    else run({ id, add: true, newPayer, message: 'Add ' + type, make: (cur, retry) => { if (cur && !retry) throw changed(); return { id, ...e }; } }, rec => ctx.toast(`Added: ${what}.`, { rec, link: ['Add another', '#/add/' + type] }), 'Press Save again: it will not be added twice.');
   });
   $('entryClose').addEventListener('click', () => { if (!saving) ctx.close(); });
   dlg.addEventListener('cancel', ev => { ev.preventDefault(); if (!saving) ctx.close(); });

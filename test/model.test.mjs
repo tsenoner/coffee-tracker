@@ -75,3 +75,10 @@ test('short names: initials of first and last name, one-word names unchanged', (
 test('short names: clashing initials fall back to the full name', () => assert.deepEqual(
   M.shortNames(['Julius Schlensok', 'Jan Smith', 'IK', 'Ivan Kowalski', 'Elias Kahl']),
   { 'Julius Schlensok': 'Julius Schlensok', 'Jan Smith': 'Jan Smith', IK: 'IK', 'Ivan Kowalski': 'Ivan Kowalski', 'Elias Kahl': 'EK' }));
+test('payerFor: known names, case fixed, new only when typed as new', () => {
+  const ps = ['Kiana Seraj', 'Gagneurlab'];
+  assert.deepEqual(M.payerFor(ps, 'Gagneurlab', null), { payer: 'Gagneurlab' });
+  assert.deepEqual(M.payerFor(ps, 'gagneurlab', null), { payer: 'Gagneurlab' });
+  assert.deepEqual(M.payerFor(ps, 'Ana Lee', 'Ana Lee'), { payer: 'Ana Lee', added: true });
+  assert.deepEqual(M.payerFor(ps, 'Kiana', null), { missing: 'Kiana' });
+});
