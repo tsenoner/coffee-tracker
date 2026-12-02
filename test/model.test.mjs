@@ -103,3 +103,11 @@ test('payerFor: known names, case fixed, new only when typed as new', () => {
   assert.deepEqual(M.payerFor(ps, 'Ana Lee', 'Ana Lee'), { payer: 'Ana Lee', added: true });
   assert.deepEqual(M.payerFor(ps, 'Kiana', null), { missing: 'Kiana' });
 });
+test('settlement: what a payer owes, and what is left of a payment after settling it', () => {
+  const d = base([{ id: 'a', ...cups('2026-10', 1.2) }, { id: 'b', ...cups(['2026-11'], 1.8) }, { id: 'c', ...cups('2026-09', 6, '2026-10-01') }, { id: 'x', ...cups('2026-10', 3), payer: 'B' }]);
+  const s = M.settlement(d, 'A', 2000);
+  assert.deepEqual(s.owed.map(e => e.id), ['a', 'b']); assert.equal(s.owedCents, 300); assert.equal(s.restCents, 1700);
+  assert.deepEqual(s.months, ['2026-10', '2026-11']);
+  assert.equal(M.settlement(d, 'A', 300).restCents, 0); assert.equal(M.settlement(d, 'A', 100).restCents, -200);
+  assert.equal(M.settlement(d, 'Nobody', 500).owed.length, 0);
+});

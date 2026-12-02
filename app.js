@@ -34,9 +34,10 @@ function toast(text, { rec, link } = {}) {
 
 // ---------- saving ----------
 // make(current) returns the new entry, or null to delete it. It can run more than once.
+// more: other entries changed in the same save, as [{ id, make }], such as owed cups a payment settles.
 // Saves that GitHub did not answer, with the state from before the first attempt.
 const unanswered = new Map();
-async function commit({ id, add, message, make, newPayer = null }) {
+async function commit({ id, add, message, make, newPayer = null, more = [] }) {
   if (state.busy) return { ok: false, message: 'Another change is still being saved.' };
   state.busy = true;
   const key = `${add ? 'Add' : message} ${id}`, at = state.data.entries.findIndex(e => e.id === id);
@@ -56,13 +57,20 @@ async function commit({ id, add, message, make, newPayer = null }) {
       // A corrected name must not leave the unanswered one behind.
       if (retry && cur?.payer && first.sent.some(x => x.payer === cur.payer) && !d.entries.some(e => e.payer === cur.payer)) d.payers = d.payers.filter(p => p !== cur.payer);
       rec.after = clone(next);
+      // On a retry the other entries may already be changed; keep the state from before the first attempt.
+      const prior = retry ? first.sent.find(x => same(x.after, cur))?.more : null;
+      rec.more = more.map((m, k) => {
+        const j = d.entries.findIndex(e => e.id === m.id), c = j < 0 ? null : d.entries[j], n = m.make(clone(c), retry);
+        if (n) { if (c) d.entries[j] = n; else d.entries.push(n); } else if (c) d.entries.splice(j, 1);
+        return { id: m.id, before: prior?.[k]?.before ?? clone(c), after: clone(n), index: j };
+      });
     }, message));
   } catch (e) {
     if (e.uncertain) { first.sent.push(rec); unanswered.set(key, first); }
     const maybe = e.uncertain || unanswered.has(key);
     if (e.stale || maybe) try {
-      const data = await state.store.load();
-      if (e.uncertain && same(data.entries.find(x => x.id === id), rec.after)) return settle(data);
+      const data = await state.store.load(), landed = r => same(data.entries.find(x => x.id === r.id), r.after);
+      if (e.uncertain && landed(rec) && (rec.more || []).every(landed)) return settle(data);
       state.data = data; refresh();
     } catch { /* the first error is the one to show */ }
     return { ok: false, message: e.message, uncertain: maybe && !e.stale, stale: e.stale, expired: e.status === 401 };
@@ -75,12 +83,14 @@ async function undo(rec) {
   state.busy = true; alertMsg('');
   try {
     state.data = await state.store.save(d => {
-      const i = d.entries.findIndex(e => e.id === rec.id), cur = i < 0 ? null : d.entries[i];
-      if (!same(cur, rec.before)) {
-        if (!same(cur, rec.after)) throw stale('This entry was changed since. Nothing was undone.');
-        if (!rec.before) d.entries.splice(i, 1);
-        else if (cur) d.entries[i] = clone(rec.before);
-        else d.entries.splice(Math.min(rec.index < 0 ? d.entries.length : rec.index, d.entries.length), 0, clone(rec.before));
+      // All entries of the change go back together, or none do.
+      for (const r of [rec, ...(rec.more || [])]) {
+        const i = d.entries.findIndex(e => e.id === r.id), cur = i < 0 ? null : d.entries[i];
+        if (same(cur, r.before)) continue;
+        if (!same(cur, r.after)) throw stale('This entry was changed since. Nothing was undone.');
+        if (!r.before) d.entries.splice(i, 1);
+        else if (cur) d.entries[i] = clone(r.before);
+        else d.entries.splice(Math.min(r.index < 0 ? d.entries.length : r.index, d.entries.length), 0, clone(r.before));
       }
       if (rec.payer && !d.entries.some(e => e.payer === rec.payer)) d.payers = d.payers.filter(p => p !== rec.payer);
     }, 'Undo');

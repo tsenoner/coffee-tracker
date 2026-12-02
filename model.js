@@ -156,6 +156,13 @@ export function payerFor(payers, name, typed) {
   return name === typed ? { payer: name, added: true } : { missing: name };
 }
 
+// A payment that also settles what the payer owes: their unpaid cups, and the cents left for new cups.
+// restCents below 0 means the payment does not cover the debt.
+export function settlement(d, payer, paidCents) {
+  const owed = of(d, 'cups').filter(e => e.payer === payer && !e.paid_on), owedCents = sum(owed, e => Math.round(e.amount * 100));
+  return { owed, owedCents, restCents: paidCents - owedCents, months: [...new Set(owed.flatMap(e => e.months))].sort() };
+}
+
 // The month after this payer's latest recorded one, unless that was long ago.
 export function guessMonth(d, payer, thisM) {
   const last = prevMonth(thisM), got = of(d, 'cups').filter(e => e.payer === payer).flatMap(e => e.months).sort();

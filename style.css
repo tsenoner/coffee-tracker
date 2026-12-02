@@ -198,6 +198,7 @@ dialog::backdrop{background:rgb(20 12 8/.5)}
 .person:has(:focus-visible){outline:3px solid var(--focus);outline-offset:-3px}
 #f_payer_set>.link{display:block;margin-top:4px}
 .note{padding:8px 12px;border-radius:8px;background:var(--sunk);font-size:.875rem}
+.settle .check{display:flex;gap:12px;align-items:center;min-height:44px;margin-top:4px;font-size:1rem}
 .alertbox{padding:12px;border-radius:8px;background:var(--bad-bg);color:var(--bad);font-weight:600}
 .danger{color:var(--bad);padding-inline:0;text-decoration:underline;text-underline-offset:3px}
 .extras{margin-top:32px!important;padding-top:16px;border-top:1px solid var(--line)}

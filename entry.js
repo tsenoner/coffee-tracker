@@ -129,8 +129,9 @@ export function entryDialog(ctx) {
   const announce = t => { clearTimeout(said); said = setTimeout(() => { $('entryStatus').textContent = t; }, 500); };
   function whoField() {
     const v = d.v, all = d.order, list = h('div', { className: 'people', id: 'people' }), count = h('p', { className: 'sub', id: 'findCount' });
-    const pick = p => { v.payer = p; v.find = ''; touch('payer'); guess(); render(); };
-    const add = h('button', { type: 'button', className: 'link', id: 'addPerson', onclick: () => { v.payer = '+'; v.newpayer = v.find.trim(); v.find = ''; touch('payer'); guess(); render(); $('f_newpayer').focus(); } });
+    // A different person's debt is a different decision, so the settle tick starts over.
+    const pick = p => { v.payer = p; v.find = ''; v.settle = false; touch('payer'); guess(); render(); };
+    const add = h('button', { type: 'button', className: 'link', id: 'addPerson', onclick: () => { v.payer = '+'; v.newpayer = v.find.trim(); v.find = ''; v.settle = false; touch('payer'); guess(); render(); $('f_newpayer').focus(); } });
     const more = h('button', { type: 'button', className: 'link', id: 'showAll', onclick: () => { d.showAll = !d.showAll; fill(); } });
     const row = p => h('label', { className: 'person' }, h('input', { type: 'radio', name: 'f_payer', id: 'f_payer_' + p, value: p, checked: v.payer === p, ...bad('payer'), onchange: () => pick(p) }), h('span', {}, p));
     const hits = () => { const q = v.find.trim(); return q ? M.findPeople(all, q) : d.showAll ? [...all].sort((a, b) => a.localeCompare(b)) : all.slice(0, RECENT); };
@@ -185,18 +186,22 @@ export function entryDialog(ctx) {
     mark(); d.resync = () => sync(v.unit);
     return h('div', { className: 'field' }, h('div', { className: 'pair money' }, fe, fc), h('p', { className: 'sub' }, 'Fill in either one; the other follows.'));
   }
-  // Settling is still done with Mark paid, but the debt should be in view when money comes in.
-  function owedInfo() {
-    const p = d.v.payer;
-    if (d.v.job !== 'pay' || !p || p === '+' || d.old) return null;
-    const owed = data().entries.filter(e => e.type === 'cups' && e.payer === p && !e.paid_on);
-    return owed.length ? `${p} also owes ${eur(owed.reduce((t, e) => t + e.amount, 0))} for ${M.monthsText([...new Set(owed.flatMap(e => e.months))].sort())}.` : null;
+  // When money comes in from someone who owes, offer to settle that first. Off until ticked:
+  // a forgotten tick leaves the debt visible under Still owed, a wrong one would hide it.
+  function settleBox() {
+    const v = d.v;
+    if (v.job !== 'pay' || !v.payer || v.payer === '+' || d.old) return null;
+    const s = M.settlement(data(), v.payer, 0);
+    if (!s.owed.length) return null;
+    return h('div', { className: 'note settle' },
+      h('p', {}, `${v.payer} owes ${eur(s.owedCents / 100)} for ${M.monthsText(s.months)} (${cupsText(s.owed.reduce((t, e) => t + M.cupsOf(e), 0))}).`),
+      h('label', { className: 'check' }, h('input', { type: 'checkbox', id: 'f_settle', checked: !!v.settle, onchange: ev => { v.settle = ev.target.checked; touch('settle'); receipt(); } }), h('span', {}, 'Settle that from this payment')));
   }
   function cupsFields() {
-    const v = d.v, tm = thisM(), list = [...new Set([M.prevMonth(tm), tm, ...(d.old || v.month === 'other' ? [] : [v.month])])].sort(), info = monthInfo(), owes = owedInfo();
+    const v = d.v, tm = thisM(), list = [...new Set([M.prevMonth(tm), tm, ...(d.old || v.month === 'other' ? [] : [v.month])])].sort(), info = monthInfo();
     const out = [d.old && chips('job', 'Paid?', [['pay', 'Paid'], ['tally', 'Not paid yet']], { set: setJob, seg: true }), whoField()];
     if (v.payer === '+') out.push(text('newpayer', 'New person', { num: false, hint: 'Their full name, as others in the lab will see it.' }));
-    if (owes) out.push(h('p', { className: 'note' }, owes));
+    out.push(settleBox());
     out.push(amountFields());
     const pick = chips('month', 'Month drunk', [...list.map(m => [m, M.monthText(m)]), ['other', 'Other or several']], { f: 'months', set: m => { if (m === 'other' && v.month !== 'other') v.from = v.to = v.month; v.month = m; touch('month'); } });
     if (v.month === 'other') {
@@ -307,23 +312,36 @@ export function entryDialog(ctx) {
     for (const { field, message } of M.check(e)) if (!errors[field] && !(field === 'payer' && errors.newpayer)) errors[field] = message;
     // With euros typed, the cups box only follows; its problems are the amount's.
     if (d.type === 'cups' && v.job === 'pay' && v.unit === 'eur') delete errors.cups;
-    return { e, errors };
+    // Settling: the owed cups get this payment's date and only the rest becomes new cups.
+    let settle = null;
+    if (d.type === 'cups' && v.settle && v.job === 'pay' && !d.old && v.payer && v.payer !== '+') {
+      const s = M.settlement(data(), e.payer, Math.round(e.amount * 100)), f = v.unit === 'eur' ? 'eur' : 'cups';
+      if (s.owed.length) settle = s;
+      if (settle && s.restCents < 0 && Number.isFinite(e.amount) && !errors[f]) errors[f] = `That is less than the ${eur(s.owedCents / 100)} owed. Enter at least that, or untick Settle.`;
+    }
+    return { e, errors, settle };
   }
   function estimate(date) {
     const rest = { ...data(), entries: data().entries.filter(e => !(e.type === 'weigh' && e.date === date)) };
     return M.stockSeries(rest, date).points.find(p => p.date === date)?.kg;
   }
   function summaryLine() {
-    const { e, errors } = read();
+    const { e, errors, settle } = read();
     const order = Object.keys(NEEDED), keys = Object.keys(errors).sort((a, b) => order.indexOf(a) - order.indexOf(b));
     if (keys.length) return 'Still needed: ' + [...new Set(keys.map(k => NEEDED[k] || k))].join(', ') + '.';
     const on = e.type === 'cups' ? e.paid_on : e.date, day = on && M.dayText(on), later = on > ctx.today() ? ' This date is in the future.' : '';
     const est = e.type === 'weigh' && !d.old ? estimate(e.date) : null;
     return {
       cups: () => {
-        const c = M.cupsOf(e), cups = (+c.toFixed(1) === +c.toFixed(6) ? '' : '≈ ') + cupsText(c), at = e.price === data().settings.price ? '' : ` at ${price(e.price)}`;
-        const what = d.v.job === 'pay' && d.v.unit === 'eur' ? `${eur(e.amount)} = ${cups}${at}` : `${cups}${at} = ${eur(e.amount)}`;
-        return `${e.payer}, ${M.monthsText(e.months)}, ${what}, ${!on ? 'not paid yet' : d.v.pay === 'today' ? `paid today (${day})` : 'paid ' + day}`;
+        const paid = !on ? 'not paid yet' : d.v.pay === 'today' ? `paid today (${day})` : 'paid ' + day, at = e.price === data().settings.price ? '' : ` at ${price(e.price)}`;
+        // "€20.00 ≈ 33.3 cups" when the cups are rounded, "€18.30 = 30.5 cups" when exact.
+        const asCups = amount => { const c = amount / e.price; return `${eur(amount)} ${+c.toFixed(1) === +c.toFixed(6) ? '=' : '≈'} ${cupsText(c)}${at}`; };
+        if (settle) {
+          const rest = settle.restCents / 100, owed = `${eur(settle.owedCents / 100)} settles ${M.monthsText(settle.months)}`;
+          return `${e.payer}, ${eur(e.amount)} ${paid}: ${owed}` + (rest > 0 ? `, ${asCups(rest)} for ${M.monthsText(e.months)}` : '');
+        }
+        const what = d.v.job === 'pay' && d.v.unit === 'eur' ? asCups(e.amount) : `${cupsText(M.cupsOf(e))}${at} = ${eur(e.amount)}`;
+        return `${e.payer}, ${M.monthsText(e.months)}, ${what}, ${paid}`;
       },
       purchase: () => `${+e.kg.toFixed(2)} kg for ${eur(e.paid)} = ${eur(e.paid / e.kg)} per kg, ${day}`,
       weigh: () => `${kg(e.kg)} on ${day}` + (est == null ? '' : `. The estimate for that day is ${kg(est)}.`),
@@ -403,12 +421,23 @@ export function entryDialog(ctx) {
       if (n === null || n < 0) { d.errors.count = 'Enter the weight in kg, 0 or more.'; return showErrors(); }
       return run({ id, message: 'Change adjustment to weigh-in', make: (cur, retry) => { if (!cur) throw gone(); if (!same(cur, old) && !retry) throw changed(); return { ...cur, type: 'weigh', kg: n, note: '' }; } }, rec => ctx.toast('Changed to a weigh-in.', { rec }), 'Press Change to weigh-in again.');
     }
-    const { e, errors } = read();
+    const { e, errors, settle } = read();
     if (Object.keys(errors).length) { d.errors = errors; return showErrors(); }
-    const what = describe(e) + (e.type === 'cups' ? ', ' + eur(e.amount) : e.type === 'purchase' ? ', ' + eur(e.paid) : ['expense', 'income'].includes(e.type) ? ', ' + eur(e.amount) : ', ' + kg(Math.abs(e.kg)));
     const newPayer = e.type === 'cups' && d.v.payer === '+' ? e.payer : null;
-    if (old) run({ id, newPayer, message: 'Edit ' + type, make: (cur, retry) => { if (!cur) throw gone(); if (!same(cur, old) && !retry) throw changed(); return { ...cur, ...e, id }; } }, rec => ctx.toast(`Changed: ${what}.`, { rec }));
-    else run({ id, add: true, newPayer, message: 'Add ' + type, make: (cur, retry) => { if (cur && !retry) throw changed(); return { id, ...e }; } }, rec => ctx.toast(`Added: ${what}.`, { rec }), 'Press Save again: it will not be added twice.', stay ? what : null);
+    if (old) {
+      const what = describe(e) + (e.type === 'cups' ? ', ' + eur(e.amount) : e.type === 'purchase' ? ', ' + eur(e.paid) : ['expense', 'income'].includes(e.type) ? ', ' + eur(e.amount) : ', ' + kg(Math.abs(e.kg)));
+      return run({ id, newPayer, message: 'Edit ' + type, make: (cur, retry) => { if (!cur) throw gone(); if (!same(cur, old) && !retry) throw changed(); return { ...cur, ...e, id }; } }, rec => ctx.toast(`Changed: ${what}.`, { rec }));
+    }
+    // With settling, the owed cups are marked paid in the same save, and only the rest is added (if any).
+    const entry = settle ? (settle.restCents > 0 ? { ...e, amount: settle.restCents / 100 } : null) : e;
+    const more = settle ? settle.owed.map(o => ({ id: o.id, make: (cur, retry) => {
+      if (!cur) throw gone();
+      if (cur.paid_on && !(retry && cur.paid_on === e.paid_on)) throw Object.assign(new Error('Some of those cups were marked paid elsewhere. What is owed is up to date now.'), { stale: true });
+      return { ...cur, paid_on: e.paid_on };
+    } })) : [];
+    const what = settle ? `${e.payer}, ${eur(e.amount)}, settling ${eur(settle.owedCents / 100)}` : describe(e) + (e.type === 'cups' ? ', ' + eur(e.amount) : e.type === 'purchase' ? ', ' + eur(e.paid) : ['expense', 'income'].includes(e.type) ? ', ' + eur(e.amount) : ', ' + kg(Math.abs(e.kg)));
+    run({ id, add: true, newPayer, more, message: settle ? 'Add payment, settle owed cups' : 'Add ' + type, make: (cur, retry) => { if (cur && !retry) throw changed(); return entry && { id, ...entry }; } },
+      rec => ctx.toast(`Added: ${what}.`, { rec }), 'Press Save again: it will not be added twice.', stay ? what : null);
   });
   $('entryClose').addEventListener('click', () => { if (!saving) ctx.close(); });
   dlg.addEventListener('cancel', ev => { ev.preventDefault(); if (!saving) ctx.close(); });
