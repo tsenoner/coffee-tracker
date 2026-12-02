@@ -3,7 +3,7 @@ import { h } from './charts.js';
 import { GitHubStore, DemoStore } from './store.js';
 import { demoData } from './demo.js';
 import { overview, money, beans, entries, isFilter, eur } from './views.js';
-import { entryDialog } from './entry.js';
+import { entryDialog, KINDS } from './entry.js';
 
 const $ = id => document.getElementById(id), KEY = 'coffee-tracker';
 const VIEWS = { overview, money, beans, entries };
@@ -146,7 +146,7 @@ function render() {
 }
 function parse() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?'), [a, b] = path.split('/');
-  if (a === 'add') return { dialog: 'add', arg: [...M.TYPES, 'other'].includes(b) ? b : 'cups' };
+  if (a === 'add') return { dialog: 'add', arg: KINDS.includes(b) ? b : 'purchase' }; // payments and tallies: the quick bar
   if (a === 'edit' && b) return { dialog: 'edit', arg: b };
   const show = new URLSearchParams(query || '').get('show');
   return { view: Object.hasOwn(VIEWS, a) ? a : 'overview', show: isFilter(show) ? show : 'all' };

@@ -37,10 +37,9 @@
 <footer id="foot" hidden><span id="where"></span><button type="button" class="link" id="csv">Download CSV</button><button type="button" class="link" id="lock">Lock</button></footer>
 </main>
 <dialog id="entry" aria-labelledby="entryTitle"><form id="entryForm" novalidate>
-  <h2 id="entryTitle" tabindex="-1"></h2><button type="button" class="link" id="entryClose">Close</button>
+  <div class="dlg-head"><h2 id="entryTitle" tabindex="-1"></h2><button type="button" class="link" id="entryClose">Close</button></div>
   <div id="entryBody"></div>
-  <p id="receipt"></p><button class="primary" id="entrySave" aria-describedby="receipt">Save</button>
-  <button class="quiet" id="entryAnother" aria-describedby="receipt">Save and add another</button><p id="entryStatus" class="sr" role="status"></p>
+  <div class="dlg-foot"><p id="receipt"></p><button class="primary" id="entrySave" aria-describedby="receipt">Save</button></div>
 </form></dialog>
 <div id="toast" hidden></div><p id="status" class="sr" role="status"></p>
 <script type="module" src="app.js"></script>

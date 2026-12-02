@@ -96,6 +96,9 @@ export function quickBar(ctx) {
     const r = read(), m = month(), owed = owedNow(), name = q.payer === '+' ? q.newName : q.payer;
     const seg = (job, label) => h('button', { type: 'button', 'aria-pressed': String(q.job === job), onclick: () => { Object.assign(q, { job, settle: false, month: '', error: '' }); draw(); } }, label);
     const months = [...new Set([M.prevMonth(M.prevMonth(thisM)), M.prevMonth(thisM), thisM, m])].sort();
+    // One click instead of a menu: the few months and days that come up, as buttons.
+    const opt = (on, label, title, onclick) => h('button', { type: 'button', className: 'qb-opt', 'aria-pressed': String(on), title, onclick }, label);
+    const short = x => x.slice(0, 4) === thisM.slice(0, 4) ? M.monthShort(x).replace(/ \d+$/, '') : M.monthShort(x);
     const amount = h('input', { id: 'qb_amount', inputMode: 'decimal', autocomplete: 'off', placeholder: '0', value: q.amount, 'aria-label': pay() ? 'Amount paid, in euros' : 'Cups from the tally sheet',
       oninput: () => { q.amount = amount.value; q.error = ''; line.textContent = read().line; line.className = 'qb-line'; },
       onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } } });
@@ -109,16 +112,16 @@ export function quickBar(ctx) {
           h('span', { className: name ? 'ini on' : 'ini', 'aria-hidden': 'true' }, name ? M.initials(name) : '?'),
           h('span', {}, name ? (q.payer === '+' ? `New: ${name}` : name) : pay() ? 'Who paid?' : 'Who drank?')),
         h('label', { className: 'qb-amount' }, h('span', { className: 'sub' }, pay() ? 'Amount' : 'Cups'), pay() && h('span', { className: 'cur', 'aria-hidden': 'true' }, '€'), amount)),
-        h('div', { className: 'qb-group end' }, h('label', { className: 'qb-pill' }, h('span', { className: 'sub' }, 'For'),
-          h('select', { id: 'qb_month', onchange: ev => { q.month = ev.target.value; draw(); } }, months.map(x => h('option', { value: x, selected: x === m }, M.monthText(x))))),
-        pay() ? h('label', { className: 'qb-pill' }, h('span', { className: 'sub' }, 'Paid'),
-          h('select', { id: 'qb_when', onchange: ev => { q.when = ev.target.value; draw(); if (q.when === 'day') $('qb_day')?.focus(); } },
-            h('option', { value: 'today', selected: q.when === 'today' }, 'today'), h('option', { value: 'day', selected: q.when === 'day' }, 'another day')))
+        h('div', { className: 'qb-group end' }, h('div', { className: 'qb-pill qb-opts', role: 'group', 'aria-label': 'Month drunk' }, h('span', { className: 'sub', 'aria-hidden': 'true' }, 'For'),
+          months.map(x => opt(x === m, short(x), M.monthText(x), () => { q.month = x; draw(); }))),
+        pay() ? h('div', { className: 'qb-pill qb-opts', role: 'group', 'aria-label': 'Day paid' }, h('span', { className: 'sub', 'aria-hidden': 'true' }, 'Paid'),
+          opt(q.when === 'today', 'Today', M.dayText(today), () => { q.when = 'today'; draw(); }),
+          opt(q.when === 'day', 'Other day', 'Pick the day it was paid', () => { q.when = 'day'; draw(); $('qb_day')?.focus(); }))
           : h('span', { className: 'qb-pill dashed' }, 'Not paid yet'),
         pay() && q.when === 'day' && h('input', { id: 'qb_day', type: 'date', className: 'qb-day', max: today, value: q.day, 'aria-label': 'Day paid', onchange: ev => { q.day = ev.target.value; draw(); } }),
         owed && owed.owedCents > 0 && h('button', { type: 'button', id: 'qb_settle', className: 'qb-settle', 'aria-pressed': String(q.settle), onclick: () => { q.settle = !q.settle; draw(); } },
           `${q.settle ? '✓ ' : ''}Settle ${eur(owed.owedCents / 100)} owed`),
-        h('button', { type: 'button', id: 'qb_save', className: 'primary qb-save', 'aria-disabled': String(q.saving), onclick: save }, q.saving ? 'Saving…' : 'Save', h('span', { className: 'key', 'aria-hidden': 'true' }, 'Enter')))),
+        h('button', { type: 'button', id: 'qb_save', className: 'primary qb-save', 'aria-disabled': String(q.saving), onclick: save }, q.saving ? 'Saving…' : 'Save'))),
       line,
       q.picker && picker(),
       h('p', { className: 'qb-more' }, h('a', { href: '#/add/purchase' }, 'Beans bought, weigh-in or other entry'))

@@ -59,14 +59,6 @@ label,legend{font-weight:600;padding:0}
 .field .sub,.group>.sub{margin-top:8px}
 .error{color:var(--bad);font-size:.875rem;font-weight:600;margin-top:8px}
 [aria-invalid=true]{border-color:var(--bad)!important;border-width:2px!important}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips+.chips{margin-top:8px}
-.chip{position:relative;display:inline-flex;font-weight:400}
-.chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.chip span{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--field);border-radius:999px;background:var(--surface);overflow-wrap:anywhere}
-.chip :checked+span{background:var(--soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
-.chip :checked+span::before{content:"✓";margin-right:6px}
-.chip :focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
 summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--accent);width:fit-content}
 .actions{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 
@@ -202,12 +194,16 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 .quick .qb-amount input{flex:1;width:100%;min-width:2.5em;min-height:50px;padding:0;border:0;background:none;font:700 1.5rem/1 var(--display);font-stretch:125%;font-variant-numeric:tabular-nums}
 .quick .qb-pill select{width:auto;min-height:44px;padding:0 28px 0 0!important;border:0;background-color:transparent;background-position:right 13px center,right 7px center;font-weight:600}
 .qb-pill.dashed{border:1px dashed var(--field);background:none;color:var(--ink2)}
+.qb-pill.qb-opts{gap:2px;padding:0 5px 0 12px}
+.qb-pill.qb-opts .sub{margin-right:4px}
+.qb-opt{min-height:40px;padding:0 11px;border-radius:12px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.qb-opt:hover{color:var(--ink)}
+.qb-opt[aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
 .qb-amount:focus-within,.qb-pill:focus-within{box-shadow:inset 0 0 0 1px var(--field)}
 .quick .qb-day{width:auto;min-height:50px;border-radius:16px}
 .qb-settle{min-height:50px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);font-weight:600}
 .qb-settle[aria-pressed=true]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
 .qb-save{display:inline-flex;align-items:center;gap:8px;margin-left:auto;min-height:50px;padding:0 20px;border-radius:999px}
-.qb-save .key{padding:1px 7px;border-radius:6px;background:rgb(255 255 255/.16);font-size:.75rem;font-weight:600}
 .qb-line{margin:8px 6px 0;font-size:.875rem;color:var(--ink2);overflow-wrap:anywhere}
 .qb-line.bad{color:var(--bad);font-weight:600}
 .qb-more{margin:2px 6px 0;font-size:.875rem}
@@ -264,36 +260,63 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 /* Dialog and toast */
 dialog{padding:0;border:0;color:inherit;background:var(--surface);width:100vw;max-width:none;height:100dvh;max-height:none;margin:0}
 dialog::backdrop{background:rgb(20 12 8/.5)}
-#entryForm{height:100%;display:grid;grid-template:"close title save" auto "receipt receipt receipt" auto "body body body" minmax(0,1fr) "another another another" auto/auto minmax(0,1fr) auto;align-items:center;column-gap:8px}
-#entryAnother{grid-area:another;margin:8px 16px calc(8px + env(safe-area-inset-bottom));min-height:44px}
-#entryTitle{overflow-wrap:anywhere;grid-area:title;text-align:center;outline:none;font-size:1.125rem}
-#entryClose{grid-area:close;margin-left:12px}
-#entrySave{grid-area:save;margin:8px 12px 8px 0;min-height:44px;padding-inline:16px}
-#receipt{grid-area:receipt;padding:8px 16px 12px;font-size:.875rem;color:var(--ink2);border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-#entryBody{grid-area:body;align-self:stretch;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 48px}
+#entryForm{height:100%;display:flex;flex-direction:column}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px 4px}
+#entryTitle{overflow-wrap:anywhere;outline:none;font-size:1.25rem}
+#entryBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 24px}
 #entryBody>fieldset{border:0;margin:0;padding:0;min-width:0}
-#entryBody>fieldset>:not([hidden])~*,#entryBody details>*+*{margin-top:20px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
-.pair.money{margin-top:0}
-.derived{color:var(--ink2)}
-/* The job question: equal segments in one row */
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
-.seg .chip span{width:100%;justify-content:center;text-align:center;padding:8px 4px;border-radius:12px;font-size:.9375rem}
-.seg .chip :checked+span::before{margin-right:4px}
-/* Who: one tidy column of people, the search above it */
-#f_payer_set>.find label{font-weight:400;color:var(--ink2);font-size:.875rem;margin-bottom:4px}
-#f_payer_set>.find .sub{margin-top:6px}
-.people{margin-top:12px;border:1px solid var(--field);border-radius:12px;overflow:hidden}
-.person{position:relative;display:flex;align-items:center;min-height:48px;padding:6px 16px;font-weight:400;cursor:pointer;background:var(--surface)}
-.person+.person{border-top:1px solid var(--line)}
-.person input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.person span{overflow-wrap:anywhere}
-.person:has(:checked){background:var(--soft);font-weight:600}
-.person:has(:checked)::after{content:"✓";margin-left:auto;padding-left:12px;color:var(--accent);font-weight:700}
-.person:has(:focus-visible){outline:3px solid var(--focus);outline-offset:-3px}
-#f_payer_set>.link{display:block;margin-top:4px}
+#entryBody>fieldset>:not([hidden])~*{margin-top:22px}
+.dlg-foot{display:flex;align-items:center;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#receipt{flex:1;min-width:0;font-size:.875rem;color:var(--ink2);overflow-wrap:anywhere}
+#entrySave{flex:none;min-height:50px;padding:0 28px;border-radius:999px}
+/* The entry dialog, as in E1: a switch, the people, one big number, then short rows */
+.seg-big{display:flex;padding:4px;border-radius:999px;background:var(--sunk)}
+.seg-big button{flex:1;min-height:42px;border-radius:999px;font-weight:600;color:var(--ink2)}
+.seg-big [aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
+.faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.face{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:4px 0;border-radius:14px}
+.face .ini{width:48px;height:48px;font-size:.875rem;color:var(--ink)}
+.face[aria-pressed=true] .ini{background:var(--fill);color:var(--on-fill);box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--crema)}
+.face .nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;color:var(--ink2)}
+.face[aria-pressed=true] .nm{color:var(--ink);font-weight:700}
+.face.find .ini{background:none;border:1.5px dashed var(--field);color:var(--ink2)}
+.faces[aria-invalid=true] .ini{box-shadow:0 0 0 2px var(--bad)}
+.mag{position:relative;width:14px;height:14px;margin:-3px 0 0 -3px;border:2px solid currentColor;border-radius:50%}
+.mag::after{content:"";position:absolute;right:-5px;bottom:-5px;width:2px;height:6px;border-radius:1px;background:currentColor;transform:rotate(-45deg)}
+.finder{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:16px}
+#entryBody .finder input{min-height:42px;border:0;border-radius:12px;background:var(--sunk)}
+.finder .qb-list{max-height:232px;overflow-y:auto}
+.finder>.sub{padding:8px}
+.big{text-align:center}
+.big>label{font-weight:400;font-size:.875rem;color:var(--ink2)}
+.big-n{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:2px}
+.big-n>span{font:700 2rem/1 var(--display);font-stretch:125%;color:var(--ink2)}
+#entryBody .big-n input{width:auto;min-width:1.6ch;max-width:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;text-align:center;font:700 3.25rem/1.15 var(--display);font-stretch:125%;font-variant-numeric:tabular-nums}
+#entryBody .big-n input[aria-invalid=true]{color:var(--bad)}
+.big-sub{min-height:1.45em}
+.rows{border-top:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row-k{font-weight:400;color:var(--ink2)}
+.row-v{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto;min-width:0}
+.row-v>.u{color:var(--ink2)}
+#entryBody .row input{width:8em;min-height:40px;padding:4px 12px;border:1px solid transparent;border-radius:12px;background:var(--sunk);text-align:right}
+#entryBody .row #f_note,#entryBody .row #f_newpayer{width:min(16em,100%);text-align:left}
+#entryBody .row input[type=date]{width:auto}
+.row>.error{flex-basis:100%;margin:0;text-align:right}
+.rows>.finder{margin:0 0 12px}
+.opts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.opt{min-height:38px;padding:0 13px;border-radius:12px;background:var(--sunk);font-weight:600;font-size:.9375rem;color:var(--ink2)}
+.opt:hover:not(:disabled){color:var(--ink)}
+.opt[aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
+.opt:disabled{opacity:.35;cursor:default}
+.kinds .opts{justify-content:flex-start}
+.kinds .sub{margin-top:8px}
+.mgrid{padding:12px 0;border-bottom:1px solid var(--line)}
+.mgrid-y{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:8px}
+.mgrid-m .opts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.mgrid-m .opt{padding:0}
+#entryBody .extras{margin-top:12px!important;padding-top:0;border:0}
 .note{padding:8px 12px;border-radius:8px;background:var(--sunk);font-size:.875rem}
-.settle .check{display:flex;gap:12px;align-items:center;min-height:44px;margin-top:4px;font-size:1rem}
 .alertbox{padding:12px;border-radius:8px;background:var(--bad-bg);color:var(--bad);font-weight:600}
 .danger{color:var(--bad);padding-inline:0;text-decoration:underline;text-underline-offset:3px}
 .extras{margin-top:32px!important;padding-top:16px;border-top:1px solid var(--line)}
@@ -321,14 +344,11 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   .list>li{padding:0 24px}
   .plot{height:220px}
   .filters{grid-template-columns:1fr 240px;align-items:end}
-  dialog{width:480px;height:min(720px,100dvh - 64px);margin:auto;border-radius:20px;box-shadow:0 24px 64px rgb(20 12 8/.4)}
-  #entryForm{grid-template:"title title close" auto "body body body" minmax(0,1fr) "receipt another save" auto/1fr auto auto}
-  #entryAnother{margin:12px 0;min-height:48px}
-  #entryTitle{text-align:left;padding:16px 24px;font-size:1.25rem}
-  #entryClose{margin:0 20px 0 0}
-  #entryBody{padding:4px 24px 32px;border-bottom:1px solid var(--line)}
-  #receipt{border:0;padding:16px 12px 16px 24px;align-self:stretch}
-  #entrySave{margin:12px 24px 12px 0;border-radius:8px;min-height:48px}
+  dialog{width:500px;height:auto;max-height:min(800px,100dvh - 48px);margin:auto;border-radius:24px;box-shadow:0 24px 64px rgb(20 12 8/.4)}
+  #entryForm{height:auto;max-height:min(800px,100dvh - 48px)}
+  .dlg-head{padding:20px 24px 4px}
+  #entryBody{padding:14px 24px 24px}
+  .dlg-foot{padding:14px 24px}
   #toast{bottom:24px}
 }
 @media(min-width:56.25em){
@@ -354,11 +374,11 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   .list>li:has(.quiet) a{flex-basis:100%}
   .list>li .quiet{margin:-4px 0 12px auto}
 }
-@media(max-width:21.2em){.top{grid-template-columns:minmax(0,1fr)}.pair{grid-template-columns:1fr}}
+@media(max-width:21.2em){.top{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:in .12s ease-out}@keyframes in{from{opacity:0}}}
 @media(forced-colors:active){
   .surface,.list,.hero,.tile,.empty,#toast{border:1px solid CanvasText}
-  .chip :checked+span,.person:has(:checked){outline:2px solid Highlight}
+  [aria-pressed=true]{outline:2px solid Highlight}
   select{appearance:auto}
   dialog,.primary{border:1px solid CanvasText}
   nav a{border-color:Canvas}
@@ -376,8 +396,9 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   .qb-who,.qb-group .qb-amount{flex:1 1 100%}
   .quick .qb-amount input{flex:1;width:auto;min-width:0}
   .qb-pill,.qb-settle,.quick .qb-day{flex:1 1 40%}
+  .qb-pill.qb-opts{flex:1 1 100%}
+  .qb-opts .qb-opt{flex:1}
   .qb-save{flex:1 1 100%;justify-content:center;margin-left:0}
-  .qb-save .key{display:none}
   .heat{border-spacing:2px}.heat td{min-width:30px}.heat th,.heat td{padding-inline:2px}.heat tbody th{padding-right:6px}.heat thead th{font-size:.8125rem}
   .theme{padding:0 12px}
 }
