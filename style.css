@@ -186,15 +186,22 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 /* G: the quick entry bar */
 .quick{position:relative;padding:12px;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
 .qb-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* Each group stays on one line; the row wraps whole groups. The second group grows to the right edge, so Save
+   sits at the end whether the groups share a line or not. */
+.qb-group{display:flex;align-items:center;gap:8px;min-width:0}
+.qb-group:first-child{flex:1 1 460px}
+.qb-group.end{flex:1 1 auto}
 .qb-seg{display:flex;padding:4px;border-radius:999px;background:var(--sunk)}
 .qb-seg button{min-height:40px;padding:0 16px;border-radius:999px;font-weight:600}
 .qb-seg [aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
-.qb-who{display:flex;align-items:center;gap:10px;min-height:50px;min-width:min(220px,100%);padding:0 16px 0 5px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-weight:600;text-align:left}
+.qb-who>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qb-who{flex:1 1 170px;min-width:0;display:flex;align-items:center;gap:10px;min-height:50px;padding:0 16px 0 5px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-weight:600;text-align:left}
 .ini{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--sunk);color:var(--ink2);font-size:.8125rem;font-weight:700}
 .ini.on{background:var(--fill);color:var(--on-fill)}
 .qb-amount,.qb-pill{display:flex;align-items:center;gap:6px;min-height:50px;padding:0 12px;border-radius:16px;background:var(--sunk);font-weight:400}
 .qb-amount .cur{font:700 1.5rem/1 var(--display);font-stretch:125%}
-.quick .qb-amount input{width:6.5em;min-height:50px;padding:0;border:0;background:none;font:700 1.5rem/1 var(--display);font-stretch:125%;font-variant-numeric:tabular-nums}
+.qb-group .qb-amount{flex:1 1 190px;max-width:320px}
+.quick .qb-amount input{flex:1;width:100%;min-width:2.5em;min-height:50px;padding:0;border:0;background:none;font:700 1.5rem/1 var(--display);font-stretch:125%;font-variant-numeric:tabular-nums}
 .quick .qb-pill select{width:auto;min-height:44px;padding:0 28px 0 0!important;border:0;background-color:transparent;background-position:right 13px center,right 7px center;font-weight:600}
 .qb-pill.dashed{border:1px dashed var(--field);background:none;color:var(--ink2)}
 .quick .qb-day{width:auto;min-height:50px;border-radius:16px}
@@ -367,9 +374,10 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 .heat td{min-width:44px}
 /* G on phones: the quick bar stacks into full-width rows */
 @media(max-width:39.99em){
+  .qb-group,.qb-group:first-child,.qb-group.end{flex:1 1 100%;flex-wrap:wrap}
   .qb-seg{flex:1 1 100%}
   .qb-seg button{flex:1}
-  .qb-who,.qb-amount{flex:1 1 100%}
+  .qb-who,.qb-group .qb-amount{flex:1 1 100%}
   .quick .qb-amount input{flex:1;width:auto;min-width:0}
   .qb-pill,.qb-settle,.quick .qb-day{flex:1 1 40%}
   .qb-save{flex:1 1 100%;justify-content:center;margin-left:0}

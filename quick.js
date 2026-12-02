@@ -100,14 +100,16 @@ export function quickBar(ctx) {
       oninput: () => { q.amount = amount.value; q.error = ''; line.textContent = read().line; line.className = 'qb-line'; },
       onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } } });
     const line = h('p', { className: q.error ? 'qb-line bad' : 'qb-line', role: 'status' }, q.error || r.line);
+    // Two groups that wrap as wholes: who and how much, then when and Save. A narrow window moves the whole
+    // second group down, Save at its right end, instead of stranding Save on a line of its own.
     return [
-      h('div', { className: 'qb-row' },
+      h('div', { className: 'qb-row' }, h('div', { className: 'qb-group' },
         h('div', { className: 'qb-seg', role: 'group', 'aria-label': 'Kind of entry' }, seg('pay', 'Payment'), seg('tally', 'Tally')),
         h('button', { type: 'button', id: 'qb_who', className: 'qb-who', 'aria-expanded': String(q.picker), onclick: () => { q.picker = !q.picker; q.query = ''; draw(); if (q.picker) $('qb_find')?.focus(); } },
           h('span', { className: name ? 'ini on' : 'ini', 'aria-hidden': 'true' }, name ? M.initials(name) : '?'),
           h('span', {}, name ? (q.payer === '+' ? `New: ${name}` : name) : pay() ? 'Who paid?' : 'Who drank?')),
-        h('label', { className: 'qb-amount' }, h('span', { className: 'sub' }, pay() ? 'Amount' : 'Cups'), pay() && h('span', { className: 'cur', 'aria-hidden': 'true' }, '€'), amount),
-        h('label', { className: 'qb-pill' }, h('span', { className: 'sub' }, 'For'),
+        h('label', { className: 'qb-amount' }, h('span', { className: 'sub' }, pay() ? 'Amount' : 'Cups'), pay() && h('span', { className: 'cur', 'aria-hidden': 'true' }, '€'), amount)),
+        h('div', { className: 'qb-group end' }, h('label', { className: 'qb-pill' }, h('span', { className: 'sub' }, 'For'),
           h('select', { id: 'qb_month', onchange: ev => { q.month = ev.target.value; draw(); } }, months.map(x => h('option', { value: x, selected: x === m }, M.monthText(x))))),
         pay() ? h('label', { className: 'qb-pill' }, h('span', { className: 'sub' }, 'Paid'),
           h('select', { id: 'qb_when', onchange: ev => { q.when = ev.target.value; draw(); if (q.when === 'day') $('qb_day')?.focus(); } },
@@ -116,7 +118,7 @@ export function quickBar(ctx) {
         pay() && q.when === 'day' && h('input', { id: 'qb_day', type: 'date', className: 'qb-day', max: today, value: q.day, 'aria-label': 'Day paid', onchange: ev => { q.day = ev.target.value; draw(); } }),
         owed && owed.owedCents > 0 && h('button', { type: 'button', id: 'qb_settle', className: 'qb-settle', 'aria-pressed': String(q.settle), onclick: () => { q.settle = !q.settle; draw(); } },
           `${q.settle ? '✓ ' : ''}Settle ${eur(owed.owedCents / 100)} owed`),
-        h('button', { type: 'button', id: 'qb_save', className: 'primary qb-save', 'aria-disabled': String(q.saving), onclick: save }, q.saving ? 'Saving…' : 'Save', h('span', { className: 'key', 'aria-hidden': 'true' }, 'Enter'))),
+        h('button', { type: 'button', id: 'qb_save', className: 'primary qb-save', 'aria-disabled': String(q.saving), onclick: save }, q.saving ? 'Saving…' : 'Save', h('span', { className: 'key', 'aria-hidden': 'true' }, 'Enter')))),
       line,
       q.picker && picker(),
       h('p', { className: 'qb-more' }, h('a', { href: '#/add/purchase' }, 'Beans bought, weigh-in or other entry'))
