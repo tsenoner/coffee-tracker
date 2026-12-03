@@ -140,3 +140,14 @@ test('initials: first and last name, or the first two letters of a one-word name
   assert.equal(M.initials('Michael Heinzinger'), 'MH'); assert.equal(M.initials('Alfred Ferrer Florensa'), 'AF');
   assert.equal(M.initials('Gagneurlab'), 'Ga'); assert.equal(M.initials('Søren Ødegaard'), 'SØ');
 });
+test('owedByPayer adds up unpaid cups per person in cents, largest first', () => {
+  const c = (payer, amount, paid_on = null) => ({ type: 'cups', payer, months: ['2026-01'], amount, price: .6, paid_on });
+  assert.deepEqual(M.owedByPayer(base([c('A', .6), c('B', 1.8), c('A', .1), c('A', .2), c('C', 3, '2026-02-01'), { type: 'income', payer: 'D', date: '2026-01-01', amount: 5 }])), [['B', 180], ['A', 90]]);
+  assert.deepEqual(M.owedByPayer(base([])), []);
+});
+test('frequentPayers ranks by cups entries in the last 12 months, then latest, then name, and fills up with the rest', () => {
+  const c = (payer, m, paid_on = null) => ({ type: 'cups', payer, months: [m], amount: .6, price: .6, paid_on });
+  const d = { ...base([c('Old', '2025-01'), c('Old', '2025-02'), c('Old', '2025-03'), c('Twice', '2026-05'), c('Twice', '2026-06'), c('Late', '2026-10'), c('Early', '2026-03'), c('Tie B', '2026-07'), c('Tie A', '2026-07')]), payers: ['Old', 'Twice', 'Late', 'Early', 'Tie B', 'Tie A', 'Never'] };
+  assert.deepEqual(M.frequentPayers(d, '2026-12-03', 5), ['Twice', 'Late', 'Tie A', 'Tie B', 'Early']);
+  assert.deepEqual(M.frequentPayers(d, '2026-12-03', 9), ['Twice', 'Late', 'Tie A', 'Tie B', 'Early', 'Old', 'Never']);
+});

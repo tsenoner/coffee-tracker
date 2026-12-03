@@ -185,6 +185,25 @@ export function settlement(d, payer, paidCents) {
   return { owed, owedCents, restCents: paidCents - owedCents, months: [...new Set(owed.flatMap(e => e.months))].sort() };
 }
 
+// What each person still owes, in cents, largest first.
+export function owedByPayer(d) {
+  const by = Object.create(null);
+  for (const e of of(d, 'cups')) if (!e.paid_on) by[e.payer] = (by[e.payer] || 0) + Math.round(e.amount * 100);
+  return Object.entries(by).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+// The people entered most often: by cups entries in the last 12 months, then the latest one, then the name.
+// The order only changes when the counts do, so the faces in the entry pane stay put through a tally sheet.
+export function frequentPayers(d, today, n) {
+  const from = `${+today.slice(0, 4) - 1}${today.slice(4)}`, count = Object.create(null), latest = Object.create(null);
+  for (const e of of(d, 'cups')) {
+    const on = entryDate(e);
+    if (on > from) count[e.payer] = (count[e.payer] || 0) + 1;
+    if (on > (latest[e.payer] || '')) latest[e.payer] = on;
+  }
+  return [...new Set([...d.payers, ...Object.keys(latest)])]
+    .sort((a, b) => (count[b] || 0) - (count[a] || 0) || (latest[b] || '').localeCompare(latest[a] || '') || a.localeCompare(b)).slice(0, n);
+}
+
 // The month after this payer's latest recorded one, unless that was long ago.
 export function guessMonth(d, payer, thisM) {
   const last = prevMonth(thisM), got = of(d, 'cups').filter(e => e.payer === payer).flatMap(e => e.months).sort();

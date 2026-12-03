@@ -2,27 +2,26 @@ import * as M from './model.js';
 import { h } from './charts.js';
 import { GitHubStore, DemoStore } from './store.js';
 import { demoData } from './demo.js';
-import { overview, money, beans, entries, isFilter, eur } from './views.js';
+import { overview, money, beans, isFilter, eur } from './views.js';
 import { entryDialog, KINDS } from './entry.js';
-import { freshQuick } from './quick.js';
+import { freshQuick, quickBar } from './quick.js';
 
 const $ = id => document.getElementById(id), KEY = 'coffee-tracker';
-const VIEWS = { overview, money, beans, entries };
-const TITLES = { overview: 'Ledger', money: 'Money', beans: 'Beans', entries: 'Entries' };
-// quick: the Ledger's quick entry bar, kept here so its values survive redraws.
-const state = { store: null, data: null, view: null, range: '12', query: '', filter: 'all', busy: false, drawn: null, quick: null };
+const VIEWS = { overview, money, beans };
+const TITLES = { overview: 'Ledger', money: 'Money', beans: 'Beans' };
+// quick: what is typed in "New entry", kept here so it survives redraws. sheet: on a phone, whether the pane is up.
+// more: whether the ledger shows every entry or only the newest.
+const state = { store: null, data: null, view: null, range: '12', query: '', filter: 'all', more: false, busy: false, drawn: null, quick: null, sheet: false };
 const today = () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const clone = x => x == null ? null : structuredClone(x), same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const stale = m => Object.assign(new Error(m), { stale: true });
 
 // ---------- messages ----------
 function say(text) {
-  const go = () => { $('status').textContent = ''; setTimeout(() => { $('status').textContent = text; }, 50); };
-  // Nothing outside an open dialog is announced, so wait for it to close.
-  if ($('entry').open) $('entry').addEventListener('close', go, { once: true }); else go();
+  $('status').textContent = ''; setTimeout(() => { $('status').textContent = text; }, 50);
 }
 // Focus must not fall back to the page top when its element disappears.
-function refocus() { if (document.activeElement === document.body && !$('entry').open) $('h1')?.focus({ preventScroll: true }); }
+function refocus() { if (document.activeElement === document.body) $('h1')?.focus({ preventScroll: true }); }
 function alertMsg(text) { $('alert').firstElementChild.textContent = text; $('alert').hidden = !text; }
 const hideToast = () => { $('toast').hidden = true; };
 function toast(text, { rec, link } = {}) {
@@ -125,8 +124,9 @@ async function markPaid(e) {
 }
 
 // ---------- views and routes ----------
-const ctx = { state, today, commit, undo, pending: id => [...unanswered.values()].some(u => u.id === id), sent: e => [...unanswered.values()].some(u => u.sent.some(x => same(x.after, e))), toast, markPaid, render, close: closeDialog, closed, switchType,
-  setFilter(f) { state.filter = f; history.replaceState(null, '', f === 'all' ? '#/entries' : '#/entries?show=' + f); } };
+const ctx = { state, today, commit, undo, pending: id => [...unanswered.values()].some(u => u.id === id), sent: e => [...unanswered.values()].some(u => u.sent.some(x => same(x.after, e))), toast, markPaid, render, close: closeDialog, syncPane, showAdd, closeSheet,
+  editingId: () => dialog.editingId(),
+  setFilter(f) { state.filter = f; history.replaceState(null, '', f === 'all' ? '#/' : '#/?show=' + f); } };
 const dialog = entryDialog(ctx);
 const scrolls = {};
 let openedInApp = false, opener = null, closing = false, leaving = false;
@@ -144,12 +144,42 @@ function render() {
   const to = id ? $(id) : href || pay ? [...$('view').querySelectorAll('a,button')].find(x => href ? x.getAttribute('href') === href : x.dataset.pay === pay) : sameView && nth >= 0 && stops()[nth]?.tagName === el.tagName ? stops()[nth] : null;
   to?.focus({ preventScroll: true });
   if (to && at !== null) to.setSelectionRange(at, at);
+  if (state.view === 'overview') {
+    const host = $('paneAdd'), on = host.contains(document.activeElement) ? document.activeElement.id : null;
+    host.replaceChildren(quickBar(ctx));
+    if (on) $(on)?.focus({ preventScroll: true });
+  }
+  syncPane();
 }
+// The entry pane sits outside the view, beside the ledger: "New entry", or the entry being edited in its place.
+// On a phone it is a sheet over the page, up while editing or after Add entry.
+function syncPane() {
+  const home = state.view === 'overview', edit = dialog.isOpen();
+  $('main').dataset.view = state.view || '';
+  $('pane').hidden = !home; $('entryForm').hidden = !edit; $('paneAdd').hidden = edit; $('addBtn').hidden = !home;
+  $('pane').toggleAttribute('data-open', home && (edit || state.sheet));
+  fitPane();
+}
+// Beside the ledger the pane never reaches below the window: it scrolls inside itself, with Save at its foot.
+const wide = matchMedia('(min-width:56.25em)');
+function fitPane() {
+  const p = $('pane');
+  if (!p.hidden) p.style.maxHeight = wide.matches ? Math.max(280, innerHeight - Math.max(p.getBoundingClientRect().top, 0) - 16) + 'px' : '';
+}
+addEventListener('scroll', fitPane, { passive: true });
+addEventListener('resize', fitPane);
+// Show "New entry", leaving an edit if one is open.
+function showAdd() {
+  if (dialog.isOpen()) { dialog.hide(); history.replaceState(null, '', '#/'); document.title = TITLES.overview + ' · Coffee'; }
+  state.sheet = true; syncPane();
+}
+function closeSheet() { state.sheet = false; syncPane(); $('addBtn').focus({ preventScroll: true }); }
 function parse() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?'), [a, b] = path.split('/');
   if (a === 'add') return { add: ['pay', 'tally', ...KINDS].includes(b) ? b : 'pay' };
   if (a === 'edit' && b) return { dialog: 'edit', arg: b };
   const show = new URLSearchParams(query || '').get('show');
+  // "#/entries" was the full list's own page; it is the Ledger now.
   return { view: Object.hasOwn(VIEWS, a) ? a : 'overview', show: isFilter(show) ? show : 'all' };
 }
 function showView(view) {
@@ -166,34 +196,32 @@ function route(ev) {
   closing = false; history.scrollRestoration = 'manual';
   if (!state.data) return;
   const r = parse();
-  // Every kind is added in the Ledger's quick bar: an Add link opens it at that kind.
+  // Every kind is added in the Ledger's entry pane: an Add link opens it at that kind.
   if (r.add) {
     if (dialog.isOpen()) dialog.hide();
-    state.quick = { ...freshQuick(r.add), focus: true };
+    state.quick = { ...freshQuick(r.add), focus: true }; state.sheet = true;
     history.replaceState(null, '', '#/');
     document.title = TITLES.overview + ' · Coffee';
     if (state.view === 'overview') render(); else showView('overview');
     return;
   }
   if (r.dialog) {
-    if (!state.view) showView('overview');
+    if (state.view !== 'overview') showView('overview');
     if (!dialog.isOpen()) { if (!ev) history.replaceState({ cold: true }, ''); openedInApp = !!ev && !history.state?.cold; opener = location.hash; }
-    if (!dialog.open(r.dialog, r.arg)) { location.replace('#/entries'); return alertMsg('That entry no longer exists.'); }
-    document.title = (r.dialog === 'add' ? 'Add' : 'Edit') + ' entry · Coffee';
+    if (!dialog.open(r.dialog, r.arg)) { location.replace('#/'); return alertMsg('That entry no longer exists.'); }
+    document.title = 'Edit entry · Coffee';
+    render(); // the row being edited is marked in the ledger
     return;
   }
   const wasOpen = dialog.isOpen();
   if (wasOpen) dialog.hide();
   document.title = TITLES[r.view] + ' · Coffee';
-  const refilter = r.view === 'entries' && r.show !== state.filter;
+  const refilter = r.view === 'overview' && r.show !== state.filter;
   if (refilter) { state.filter = r.show; if (r.show !== 'all') state.query = ''; }
-  if (r.view !== state.view) showView(r.view); else if (refilter) render();
+  if (r.view !== state.view) showView(r.view); else if (refilter || wasOpen) render();
   if (wasOpen) ([...document.links].find(a => a.getAttribute('href') === opener && a.getClientRects().length) || $('h1'))?.focus({ preventScroll: true });
 }
 function closeDialog() { if (closing) return; closing = true; if (openedInApp) history.back(); else location.replace('#/'); }
-// The browser may close the dialog by itself; the address must follow.
-function closed() { if (parse().dialog) closeDialog(); }
-function switchType(t) { history.replaceState(history.state, '', '#/add/' + t); route(true); }
 history.scrollRestoration = 'manual';
 addEventListener('hashchange', route);
 new ResizeObserver(() => document.documentElement.style.setProperty('--head', document.querySelector('header').offsetHeight + 'px')).observe(document.querySelector('header'));
@@ -267,7 +295,8 @@ addEventListener('beforeunload', ev => { if (!leaving && dialog.dirty()) ev.prev
 $('lock').addEventListener('click', () => { if (dialog.dirty() && !confirm('Lock and discard the unsaved draft?')) return; forget(); leave(); });
 $('leaveSample').addEventListener('click', leave);
 // A link to a filtered list starts with an empty search.
-document.addEventListener('click', ev => { if (ev.target.closest('a[href*="?show="]')) { state.query = ''; scrolls.entries = 0; } });
+document.addEventListener('click', ev => { if (ev.target.closest('a[href*="?show="]')) { state.query = ''; scrolls.overview = 0; } });
+$('addBtn').addEventListener('click', () => { showAdd(); $('paneTitle')?.focus({ preventScroll: true }); });
 $('retry').addEventListener('click', () => location.reload());
 $('demo').addEventListener('click', () => open(new DemoStore(demoData()), 'Sample data', true));
 $('alert').querySelector('button').addEventListener('click', () => { alertMsg(''); $('h1')?.focus({ preventScroll: true }); });

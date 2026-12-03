@@ -8,8 +8,13 @@ and whatever is missing between two weigh-ins is reported as unrecorded coffee.
 
 Tests: `node --test test/`. No dependencies, no build step.
 
-Files: `app.js` (routes, saving, undo, light and dark), `quick.js` (the Ledger's quick entry bar: every kind of
-entry; Add links elsewhere open it), `entry.js` (the dialog that edits an entry), `views.js` (the four views), `charts.js` (helpers and the line chart), `model.js` (calculations), `store.js`
+The Ledger is the home page: a band that says where things stand, the whole book of entries with search, and an
+entry pane beside it that stays in view. The pane shows "New entry", or the entry being edited in its place; on a
+phone it is a sheet behind an Add entry button.
+
+Files: `app.js` (routes, saving, undo, the entry pane, light and dark), `quick.js` (the pane's "New entry": every
+kind of entry; Add links elsewhere open it), `entry.js` (editing an entry in the pane), `views.js` (the three views:
+Ledger, Money, Beans), `charts.js` (helpers and the line chart), `model.js` (calculations), `store.js`
 (GitHub API), `icon.svg` (logo and favicon; `apple-touch-icon.png` is the same bean, full-bleed, made with
 `rsvg-convert -w 180`).
 

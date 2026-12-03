@@ -1,6 +1,6 @@
-// The edit dialog: a switch, the people, one big number, then short rows. Every Add link goes to the Ledger's
-// quick bar now (see route in app.js), so in practice this edits; its add mode is only a fallback.
-// Drafts live in memory only and survive closing the dialog.
+// Editing an entry, in the pane beside the ledger where "New entry" otherwise sits (quick.js): a switch, the
+// people, one big number, then short rows. Close or a saved change brings "New entry" back.
+// Drafts live in memory only and survive closing the form.
 import * as M from './model.js';
 import { h } from './charts.js';
 import { eur, kg, cupsText, describe } from './views.js';
@@ -17,8 +17,10 @@ const price = p => +p.toFixed(2) === p ? eur(p) : '€' + p;
 const dayBefore = iso => { const t = new Date(iso + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
 
 export function entryDialog(ctx) {
-  const dlg = $('entry'), body = $('entryBody'), drafts = new Map();
-  let d = null, saving = false, subs = [];
+  const form = $('entryForm'), body = $('entryBody'), drafts = new Map();
+  let d = null, saving = false, subs = [], shown = false;
+  // The form is shown in the pane, not in a dialog; this keeps the same question, "is it open?".
+  const dlg = { get open() { return shown; } };
   const data = () => ctx.state.data, thisM = () => ctx.today().slice(0, 7);
   const dayKey = () => d.type === 'cups' ? 'paid_on' : 'date';
 
@@ -46,12 +48,9 @@ export function entryDialog(ctx) {
     d = draft;
     const was = dlg.open;
     render();
-    if (!was) {
-      dlg.showModal();
-      body.scrollTop = 0;
-      // A new entry starts in the big number, except on touch screens, where the keyboard would cover the rows.
-      (!d.old && matchMedia('(pointer: fine)').matches && body.querySelector('.big input') || $('entryTitle')).focus();
-    }
+    shown = true; ctx.syncPane();
+    if (!was) $('pane').scrollTop = 0;
+    $('entryTitle').focus({ preventScroll: true });
     return true;
   }
   const drop = () => { drafts.delete(d.key); };
@@ -230,13 +229,8 @@ export function entryDialog(ctx) {
       default: return [];
     }
   }
-  const kindPicker = () => h('div', { className: 'kinds' }, opts('Kind of entry', KINDS.map(t => [t, M.NAMES[t]]), d.type, t => ctx.switchType(t), 'kind'),
-    h('p', { className: 'sub' }, 'Payments and tallies go in the bar on the Ledger.'));
-  function extras() {
-    const del = h('button', { type: 'button', className: 'danger', id: 'deleteEntry', onclick: remove }, 'Delete entry');
-    if (d.old.type !== 'adjust') return h('div', { className: 'extras' }, del);
-    return h('div', { className: 'extras actions' }, h('button', { type: 'button', className: 'quiet', id: 'wasCount', onclick: () => { d.count = ''; render(); $('f_count').focus(); } }, 'Was a count'), del);
-  }
+  // Delete sits in the pane's head, beside Close; a deletion can be undone from the message that follows.
+  const extras = () => d.old.type === 'adjust' && h('div', { className: 'extras' }, h('button', { type: 'button', className: 'quiet', id: 'wasCount', onclick: () => { d.count = ''; render(); $('f_count').focus(); } }, 'Was a count'));
   function countForm() {
     const el = h('input', { id: 'f_count', inputMode: 'decimal', autocomplete: 'off', value: d.count, ...bad('count'), oninput: () => { d.count = el.value; d.dirty = true; if (d.errors.count) { delete d.errors.count; el.removeAttribute('aria-invalid'); $('e_count')?.remove(); } } });
     return [h('div', { className: 'field' }, h('label', { htmlFor: 'f_count' }, `Weight on ${M.dayText(d.old.date)}, kg`), el, h('p', { className: 'sub' }, 'Changes this to a weigh-in and removes its note.'), err('count')),
@@ -248,10 +242,11 @@ export function entryDialog(ctx) {
     $('entryTitle').textContent = !d.old ? 'Add entry' : d.type === 'cups' ? (d.old.paid_on ? 'Edit payment' : 'Edit tally') : 'Edit ' + M.NAMES[d.type].toLowerCase();
     const inner = counting ? countForm() : [
       d.restored && !ctx.pending(d.id) && h('p', { className: 'note' }, 'Draft restored. ', h('button', { type: 'button', className: 'link', onclick: () => { const { key, type, old } = d; drop(); drafts.set(key, d = fresh(key, type, old && (data().entries.find(e => e.id === old.id) || old))); render(); $('entryTitle').focus(); } }, 'Start again')),
-      !d.old && kindPicker(), ...fields(), d.old && extras()].filter(Boolean);
+      ...fields(), d.old && extras()].filter(Boolean);
     body.replaceChildren(h('fieldset', { disabled: saving }, d.alert && h('p', { className: 'alertbox', role: 'alert' }, d.alert), h('p', { className: 'sub', id: 'dayNote', role: 'status', hidden: true }), ...inner));
     $('entrySave').hidden = $('receipt').hidden = counting;
-    $('entrySave').textContent = saving ? 'Saving…' : 'Save';
+    $('deleteEntry').hidden = !d.old || counting;
+    $('entrySave').textContent = saving ? 'Saving…' : d.old ? 'Save changes' : 'Save';
     $('entrySave').setAttribute('aria-disabled', String(saving));
     if (id) $(id)?.focus({ preventScroll: true });
     receipt();
@@ -344,7 +339,7 @@ export function entryDialog(ctx) {
       next.order = payers(next.old);
       if (next.type === 'cups' && next.v.payer && next.v.payer !== '+' && !data().payers.includes(next.v.payer)) next.v.payer = '';
     }
-    if (here) { render(); body.scrollTop = 0; if (at) ($(at) || $('entrySave')).focus({ preventScroll: true }); }
+    if (here) { render(); $('pane').scrollTop = 0; if (at) ($(at) || $('entrySave')).focus({ preventScroll: true }); }
     else { if (dlg.open) render(); ctx.toast(draft.alert, { link: ['Open draft', draft.old ? '#/edit/' + draft.id : '#/add/' + draft.type] }); }
   }
   const changed = () => Object.assign(new Error('This entry was changed somewhere else. The new version is now shown, with what you typed kept.'), { stale: true });
@@ -352,7 +347,7 @@ export function entryDialog(ctx) {
   function remove() {
     if (saving) return;
     const { id, old } = d;
-    run({ id, message: 'Delete ' + old.type, make: () => null }, rec => ctx.toast(`Deleted: ${describe(old)}, ${old.type === 'cups' ? M.monthsText(old.months) : M.dayText(old.date)}.`, { rec }), 'Press Delete entry again.');
+    run({ id, message: 'Delete ' + old.type, make: () => null }, rec => ctx.toast(`Deleted: ${describe(old)}, ${old.type === 'cups' ? M.monthsText(old.months) : M.dayText(old.date)}.`, { rec }), 'Press Delete again.');
   }
   function showErrors() {
     render();
@@ -360,7 +355,7 @@ export function entryDialog(ctx) {
     target?.focus(); first?.scrollIntoView({ block: 'center' });
   }
   const amountOf = e => e.type === 'cups' || ['expense', 'income'].includes(e.type) ? eur(e.amount) : e.type === 'purchase' ? eur(e.paid) : kg(Math.abs(e.kg));
-  $('entryForm').addEventListener('submit', ev => {
+  form.addEventListener('submit', ev => {
     ev.preventDefault();
     if (saving) return;
     const { id, old, type } = d;
@@ -377,14 +372,13 @@ export function entryDialog(ctx) {
       rec => ctx.toast(`Added: ${what}.`, { rec }), 'Press Save again: it will not be added twice.');
   });
   $('entryClose').addEventListener('click', () => { if (!saving) ctx.close(); });
-  dlg.addEventListener('cancel', ev => { ev.preventDefault(); if (!saving) ctx.close(); });
-  // The close event comes late: skip it when the page closed the dialog itself.
-  let own = false;
-  dlg.addEventListener('close', () => { if (own) own = false; else ctx.closed(); });
+  $('deleteEntry').addEventListener('click', remove);
+  form.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !saving) { ev.preventDefault(); ctx.close(); } });
 
   return {
     open,
-    hide: () => { if (dlg.open) { own = true; dlg.close(); } },
+    hide: () => { if (shown) { shown = false; ctx.syncPane(); } },
+    editingId: () => shown && d?.old ? d.id : null,
     isOpen: () => dlg.open,
     editing: () => dlg.open && !!d.old,
     receipt: () => receipt(),
