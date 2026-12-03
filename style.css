@@ -175,39 +175,49 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 
 /* G: the quick entry bar */
 .quick{position:relative;padding:12px;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
+/* Two lines that keep their shape: line one what, who or which, how much and Save; line two when and a note. Fixed
+   widths for the parts that change with the kind, and the note takes what is left, so switching never adds a line. */
 .qb-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-/* Each group stays on one line; the row wraps whole groups. The second group grows to the right edge, so Save
-   sits at the end whether the groups share a line or not. */
-.qb-group{display:flex;align-items:center;gap:8px;min-width:0}
-.qb-group:first-child{flex:1 1 460px}
-.qb-group.end{flex:1 1 auto}
-.qb-seg{display:flex;padding:4px;border-radius:999px;background:var(--sunk)}
-.qb-seg button{min-height:40px;padding:0 16px;border-radius:999px;font-weight:600}
+.qb-row+.qb-row{margin-top:8px}
+.qb-seg{display:flex;flex:none;padding:4px;border-radius:999px;background:var(--sunk)}
+.qb-seg button{min-height:40px;padding:0 16px;border-radius:999px;font-weight:600;white-space:nowrap}
 .qb-seg [aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
+.qb-seg .qb-kind{min-width:8.5em}
+.qb-menuwrap{position:relative;display:flex}
+.qb-pop.qb-menu{top:calc(100% + 8px);left:auto;right:-4px;width:200px;padding:6px}
+.qb-menu button{display:block;width:100%;min-height:42px;padding:0 12px;border-radius:10px;text-align:left;font-weight:600;color:var(--ink)}
+.qb-menu button:hover{background:var(--sunk)}
+.qb-menu button[aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
+.qb-row>*{flex:none}
+.qb-row>.qb-subj{flex:1 1 210px;min-width:0}
 .qb-who>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qb-who{flex:1 1 170px;min-width:0;display:flex;align-items:center;gap:10px;min-height:50px;padding:0 16px 0 5px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-weight:600;text-align:left}
+.qb-who{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 16px 0 5px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-weight:600;text-align:left}
 .ini{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--sunk);color:var(--ink2);font-size:.8125rem;font-weight:700}
 .ini.on{background:var(--fill);color:var(--on-fill)}
-.qb-amount,.qb-pill{display:flex;align-items:center;gap:6px;min-height:50px;padding:0 12px;border-radius:16px;background:var(--sunk);font-weight:400}
-.qb-amount .cur{font:700 1.5rem/1 var(--display);font-stretch:125%}
-.qb-group .qb-amount{flex:1 1 190px;max-width:320px}
-.quick .qb-amount input{flex:1;width:100%;min-width:2.5em;min-height:50px;padding:0;border:0;background:none;font:700 1.5rem/1 var(--display);font-stretch:125%;font-variant-numeric:tabular-nums}
-.quick .qb-pill select{width:auto;min-height:44px;padding:0 28px 0 0!important;border:0;background-color:transparent;background-position:right 13px center,right 7px center;font-weight:600}
+.qb-pill{display:flex;align-items:center;gap:6px;min-width:0;min-height:50px;padding:0 12px;border-radius:16px;background:var(--sunk);font-weight:400;white-space:nowrap}
+.qb-pill .cur,.qb-pill .u{font-weight:700}
+.qb-amount .cur,.qb-amount .u{font:700 1.5rem/1 var(--display);font-stretch:125%}
+.qb-row>.qb-amount{flex:0 0 210px}
+.qb-row>.qb-small{flex:0 0 150px}
+.qb-row>.qb-note{flex:1 1 150px;min-width:0}
+.quick .qb-pill input:not([type=date]){flex:1;width:100%;min-width:2em;min-height:48px;padding:0;border:0;background:none;font-weight:700}
+.quick .qb-amount input{font:700 1.5rem/1 var(--display);font-stretch:125%;font-variant-numeric:tabular-nums}
+.quick .qb-note input{font-weight:400}
 .qb-pill.dashed{border:1px dashed var(--field);background:none;color:var(--ink2)}
 .qb-pill.qb-opts{gap:2px;padding:0 5px 0 12px}
 .qb-pill.qb-opts .sub{margin-right:4px}
 .qb-opt{min-height:40px;padding:0 11px;border-radius:12px;font-weight:600;color:var(--ink2);white-space:nowrap}
 .qb-opt:hover{color:var(--ink)}
 .qb-opt[aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
-.qb-amount:focus-within,.qb-pill:focus-within{box-shadow:inset 0 0 0 1px var(--field)}
-.quick .qb-day{width:auto;min-height:50px;border-radius:16px}
-.qb-settle{min-height:50px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);font-weight:600}
-.qb-settle[aria-pressed=true]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
-.qb-save{display:inline-flex;align-items:center;gap:8px;margin-left:auto;min-height:50px;padding:0 20px;border-radius:999px}
-.qb-line{margin:8px 6px 0;font-size:.875rem;color:var(--ink2);overflow-wrap:anywhere}
+.qb-pill:focus-within{box-shadow:inset 0 0 0 1px var(--field)}
+.quick .qb-day{width:auto;min-height:40px;padding:0 8px;border:0;border-radius:12px;background:var(--fill);color:var(--on-fill)}
+.qb-save{flex:none;display:inline-flex;align-items:center;justify-content:center;margin-left:auto;min-height:50px;padding:0 24px;border-radius:999px}
+.qb-status{display:flex;align-items:center;gap:6px 12px;margin:8px 6px 0;min-height:36px}
+.qb-line{flex:1;min-width:0;font-size:.875rem;color:var(--ink2);overflow-wrap:anywhere}
 .qb-line.bad{color:var(--bad);font-weight:600}
-.qb-more{margin:2px 6px 0;font-size:.875rem}
-.qb-more a{display:inline-flex;align-items:center;min-height:36px}
+.qb-settle{flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:.875rem;font-weight:600}
+.qb-settle[aria-pressed=true]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
+@media(min-width:56.25em){.qb-row{flex-wrap:nowrap}}
 .qb-pop{position:absolute;z-index:6;top:70px;left:12px;width:min(340px,calc(100% - 24px));padding:10px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 16px 40px rgb(20 12 8/.22)}
 .quick .qb-pop input{min-height:42px;border:0;border-radius:12px;background:var(--sunk)}
 .qb-list{margin-top:6px}
@@ -391,19 +401,19 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 .heat td{min-width:38px}
 /* G on phones: the quick bar stacks into full-width rows */
 @media(max-width:39.99em){
-  .qb-group,.qb-group:first-child,.qb-group.end{flex:1 1 100%;flex-wrap:wrap}
   .qb-seg{flex:1 1 100%}
-  .qb-seg button{flex:1}
-  .qb-who,.qb-group .qb-amount{flex:1 1 100%}
-  .quick .qb-amount input{flex:1;width:auto;min-width:0}
-  .qb-pill,.qb-settle,.quick .qb-day{flex:1 1 40%}
-  .qb-pill.qb-opts{flex:1 1 100%}
+  .qb-seg button{flex:1;padding:0 10px}
+  .qb-row>*,.qb-row>.qb-subj,.qb-row>.qb-amount,.qb-row>.qb-small,.qb-row>.qb-note{flex:1 1 100%}
   .qb-opts .qb-opt{flex:1}
   .qb-save{flex:1 1 100%;justify-content:center;margin-left:0}
+  /* On a phone the two lines stack; Save goes last, after the day and note. */
+  .quick{display:flex;flex-direction:column;gap:8px}
+  .quick .qb-row{display:contents}
+  .quick .qb-save{order:2}
+  .quick .qb-status{order:3;margin-top:0}
   .heat{border-spacing:2px}.heat td{min-width:30px}.heat th,.heat td{padding-inline:2px}.heat tbody th{padding-right:6px}.heat thead th{font-size:.8125rem}
   .theme{padding:0 12px}
 }
-.qb-amount{min-width:0}
 /* Money on one screen: compact rows, the period picker beside the chart it changes, the fund row in crema as on the Ledger */
 .head-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .head-r .period label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

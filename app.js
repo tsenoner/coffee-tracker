@@ -4,6 +4,7 @@ import { GitHubStore, DemoStore } from './store.js';
 import { demoData } from './demo.js';
 import { overview, money, beans, entries, isFilter, eur } from './views.js';
 import { entryDialog, KINDS } from './entry.js';
+import { freshQuick } from './quick.js';
 
 const $ = id => document.getElementById(id), KEY = 'coffee-tracker';
 const VIEWS = { overview, money, beans, entries };
@@ -146,7 +147,7 @@ function render() {
 }
 function parse() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?'), [a, b] = path.split('/');
-  if (a === 'add') return { dialog: 'add', arg: KINDS.includes(b) ? b : 'purchase' }; // payments and tallies: the quick bar
+  if (a === 'add') return { add: ['pay', 'tally', ...KINDS].includes(b) ? b : 'pay' };
   if (a === 'edit' && b) return { dialog: 'edit', arg: b };
   const show = new URLSearchParams(query || '').get('show');
   return { view: Object.hasOwn(VIEWS, a) ? a : 'overview', show: isFilter(show) ? show : 'all' };
@@ -165,6 +166,15 @@ function route(ev) {
   closing = false; history.scrollRestoration = 'manual';
   if (!state.data) return;
   const r = parse();
+  // Every kind is added in the Ledger's quick bar: an Add link opens it at that kind.
+  if (r.add) {
+    if (dialog.isOpen()) dialog.hide();
+    state.quick = { ...freshQuick(r.add), focus: true };
+    history.replaceState(null, '', '#/');
+    document.title = TITLES.overview + ' · Coffee';
+    if (state.view === 'overview') render(); else showView('overview');
+    return;
+  }
   if (r.dialog) {
     if (!state.view) showView('overview');
     if (!dialog.isOpen()) { if (!ev) history.replaceState({ cold: true }, ''); openedInApp = !!ev && !history.state?.cold; opener = location.hash; }

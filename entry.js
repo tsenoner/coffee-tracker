@@ -1,5 +1,5 @@
-// The add and edit dialog: a switch, the people, one big number, then short rows. Payments and tallies are
-// added in the Ledger's quick bar, so this adds the other kinds and edits every entry.
+// The edit dialog: a switch, the people, one big number, then short rows. Every Add link goes to the Ledger's
+// quick bar now (see route in app.js), so in practice this edits; its add mode is only a fallback.
 // Drafts live in memory only and survive closing the dialog.
 import * as M from './model.js';
 import { h } from './charts.js';
