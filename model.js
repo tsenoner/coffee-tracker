@@ -165,22 +165,15 @@ export function runway(d, today) {
   const used = first.kg + sum(of(d, 'purchase').filter(e => e.date > first.date && e.date <= today), e => e.kg) - now.kg, perDay = days > 0 ? used / days : 0;
   return { usedKg: used, perMonth: perDay * 365 / 12, until: perDay > 0 && now.kg > 0 ? iso(utc(today) + Math.round(now.kg / perDay) * DAY) : null };
 }
-// Lump sums paid for coffee nobody tracked: other income that names who paid, per person, paid in or after since.
-export function lumpSums(d, since = '') {
-  const out = Object.create(null);
-  for (const e of of(d, 'income')) if (e.payer && e.date.slice(0, 7) >= since) out[e.payer] = round2((out[e.payer] || 0) + e.amount);
-  return { ...out };
-}
-
-// Where a lump sum shows in a grid of months: across the shown months before the payer's first recorded cups,
-// while it was paid in or after the first shown month. Empty when there is no such month.
-export function lumpSpans(d, months) {
-  const out = {};
-  if (!months.length) return out;
-  for (const [p, amount] of Object.entries(lumpSums(d, months[0]))) {
-    const first = of(d, 'cups').filter(e => e.payer === p).flatMap(e => e.months).sort()[0];
-    const span = months.filter(m => !first || m < first);
-    if (span.length) out[p] = { amount, months: span };
+// Estimated cups (estimate: true), such as a lump sum for coffee nobody wrote down at the time, spread over the
+// months it stands for. In a grid of months they show as one span with the shown part of their cups, unless the
+// same person also has recorded cups in those months.
+export function estimateSpans(d, months) {
+  const out = {}, cups = of(d, 'cups');
+  for (const e of cups.filter(e => e.estimate)) {
+    const shown = e.months.filter(m => months.includes(m));
+    if (!shown.length || cups.some(x => !x.estimate && x.payer === e.payer && x.months.some(m => shown.includes(m)))) continue;
+    out[e.payer] = { months: shown, cups: cupsOf(e) * shown.length / e.months.length };
   }
   return out;
 }

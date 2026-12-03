@@ -18,7 +18,7 @@ const head = (title, ...right) => h('div', { className: 'head' }, h('h2', {}, ti
 const numbers = (...a) => h('details', {}, h('summary', {}, 'Show the numbers'), h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': a[0] }, table(...a)));
 
 export function describe(e) {
-  if (e.type === 'cups') return `${e.payer}, ${cupsText(M.cupsOf(e))}`;
+  if (e.type === 'cups') return `${e.payer}, ${e.estimate ? `≈ ${Math.round(M.cupsOf(e))} cups, estimated` : cupsText(M.cupsOf(e))}`;
   if (e.type === 'purchase') return `Beans bought, ${+e.kg.toFixed(2)} kg`;
   if (e.type === 'income' && e.payer) return `${e.payer}, other income`;
   return e.type === 'expense' ? e.category : M.NAMES[e.type];
@@ -77,7 +77,7 @@ function runwayStrip(data, today, s) {
 }
 const ledgerWho = e => e.type === 'cups' || (e.type === 'income' && e.payer) ? e.payer : e.type === 'expense' ? e.category : e.type === 'purchase' ? 'Beans bought' : M.NAMES[e.type];
 function ledgerWhat(e) {
-  if (e.type === 'cups') return `${cupsText(M.cupsOf(e))} for ${M.monthsText(e.months)}, ${e.paid_on ? 'paid' : 'not paid yet'}`;
+  if (e.type === 'cups') return `${e.estimate ? `≈ ${Math.round(M.cupsOf(e))} cups` : cupsText(M.cupsOf(e))} for ${M.monthsText(e.months)}, ${e.estimate ? 'estimated, ' : ''}${e.paid_on ? 'paid' : 'not paid yet'}`;
   if (e.type === 'purchase') return `${+e.kg.toFixed(2)} kg${e.discount ? `, ${eur(e.discount)} discount` : ''}`;
   if (e.type === 'weigh') return `${kg(e.kg)} of beans left`;
   if (e.type === 'adjust') return e.note || (e.kg < 0 ? 'Used' : 'Added back');
@@ -139,17 +139,16 @@ export function money(ctx) {
     h('div', { className: 'actions' }, h('a', { className: 'more', href: '#/entries?show=spending' }, 'See all spending'), h('a', { className: 'more', href: '#/add/expense' }, 'Add a cost')));
   return [title, h('div', { className: 'cols money-cols' }, h('div', { className: 'col' }, running, cupsGrid(ctx, f)), h('div', { className: 'col' }, adds, spending))];
 }
-// Cups per person over the last six months of the period, darker for more. A lump sum for coffee nobody wrote down
-// spans the person's empty months before their first recorded cups: earlier, but in no month in particular.
+// Cups per person over the last six months of the period, darker for more. Estimated cups, such as a lump sum for
+// coffee nobody wrote down, are one dashed span over their months with their total, not made-up monthly numbers.
 function cupsGrid(ctx, f) {
-  const data = ctx.state.data, by = M.cupsByPayerMonth(data), price = data.settings.price;
-  const months = [...new Set(Object.values(by).flatMap(o => Object.keys(o)))].filter(m => m >= f).sort().slice(-6), spans = M.lumpSpans(data, months);
-  const total = p => sum(months, m => by[p]?.[m] || 0), people = [...new Set([...Object.keys(by).filter(p => total(p)), ...Object.keys(spans)])].sort((a, b) => total(b) - total(a));
-  const max = Math.max(1, ...people.flatMap(p => months.map(m => by[p]?.[m] || 0)));
+  const data = ctx.state.data, by = M.cupsByPayerMonth(data);
+  const months = [...new Set(Object.values(by).flatMap(o => Object.keys(o)))].filter(m => m >= f).sort().slice(-6), spans = M.estimateSpans(data, months);
+  const total = p => sum(months, m => by[p]?.[m] || 0), people = Object.keys(by).filter(p => total(p)).sort((a, b) => total(b) - total(a));
+  const max = Math.max(1, ...people.flatMap(p => months.filter(m => !spans[p]?.months.includes(m)).map(m => by[p]?.[m] || 0)));
   const heat = v => { const c = h('td', {}, v ? String(Math.round(v)) : ''); if (v) c.style.background = `rgb(var(--heat) / ${(0.14 + v / max * 0.6).toFixed(2)})`; return c; };
-  const span = (p, s) => h('td', { className: 'est', colSpan: s.months.length, title: `${eur(s.amount)} paid for coffee nobody wrote down, before ${M.monthText(M.nextMonth(s.months.at(-1)))}` },
-    `≈ ${Math.round(s.amount / price)} cups, untracked`);
-  const cells = p => months.map(m => !spans[p]?.months.includes(m) ? heat(by[p]?.[m] || 0) : m === spans[p].months[0] ? span(p, spans[p]) : null);
+  const span = s => h('td', { className: 'est', colSpan: s.months.length, title: `An estimate spread over ${M.monthsText(s.months)}, not counted month by month` }, `≈ ${Math.round(s.cups)} cups, estimated`);
+  const cells = p => months.map(m => !spans[p]?.months.includes(m) ? heat(by[p]?.[m] || 0) : m === spans[p].months[0] ? span(spans[p]) : null);
   return h('section', { className: 'stack' }, h('div', { className: 'head' }, h('h2', {}, 'Cups by person and month'), h('span', { className: 'sub' }, 'By the month drunk')),
     months.length ? h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Cups by person and month' },
       h('table', { className: 'heat' }, h('caption', { className: 'sr' }, 'Cups by person and month, by the month drunk'),

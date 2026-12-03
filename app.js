@@ -265,7 +265,7 @@ $('skip').addEventListener('click', () => $('main').focus());
 $('csv').addEventListener('click', () => {
   // A leading quote stops spreadsheet apps from running text as a formula.
   const q = x => { let t = String(x ?? ''); if (typeof x !== 'number' && /^[=+\-@]/.test(t)) t = "'" + t; return `"${t.replaceAll('"', '""')}"`; };
-  const cols = ['id', 'type', 'date', 'paid_on', 'payer', 'months', 'amount', 'price', 'kg', 'paid', 'discount', 'category', 'note'];
+  const cols = ['id', 'type', 'date', 'paid_on', 'payer', 'months', 'amount', 'price', 'kg', 'paid', 'discount', 'category', 'estimate', 'note'];
   const csv = [cols.join(','), ...state.data.entries.map(e => cols.map(c => q(c === 'months' ? e.months?.join(' ') : e[c])).join(','))].join('\n');
   const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   h('a', { href: u, download: 'coffee.csv' }).click(); setTimeout(() => URL.revokeObjectURL(u), 1000);

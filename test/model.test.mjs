@@ -117,23 +117,24 @@ test('runway: this year’s use sets how long the beans last', () => {
   near(r.usedKg, 6); near(r.perMonth, 0.5, 0.01); assert.equal(r.until, '2027-12-02');
   assert.equal(M.runway(base([{ type: 'weigh', date: '2026-12-01', kg: 3 }]), '2026-12-02').until, null);
 });
-test('lumpSums: income that names who paid, per person', () => {
-  const d = base([{ type: 'income', date: '2026-12-02', amount: 18.8, payer: 'MH' }, { type: 'income', date: '2025-09-29', amount: 40 }, { type: 'income', date: '2026-01-02', amount: 1.2, payer: 'MH' }]);
-  assert.deepEqual(M.lumpSums(d), { MH: 20 });
-});
-test('lumpSums: since a month, only lump sums paid in or after it', () => {
-  const d = base([{ type: 'income', date: '2026-12-02', amount: 18.8, payer: 'MH' }, { type: 'income', date: '2026-01-02', amount: 1.2, payer: 'MH' }, { type: 'income', date: '2026-05-31', amount: 5, payer: 'JL' }]);
-  assert.deepEqual(M.lumpSums(d, '2026-06'), { MH: 18.8 });
-  assert.deepEqual(M.lumpSums(d, '2027-01'), {});
-});
-test('lumpSpans: a lump sum spans the shown months before the payer\'s first recorded cups', () => {
+test('estimateSpans: estimated cups show as one span over their shown months', () => {
   const ms = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
-  const d = base([{ type: 'income', date: '2026-12-02', amount: 18.8, payer: 'MH' }, { ...cups('2026-10', 1.2, '2026-12-02'), payer: 'MH' },
-    { type: 'income', date: '2026-07-01', amount: 6, payer: 'NB' }, { type: 'income', date: '2026-01-05', amount: 9, payer: 'OLD' }]);
-  assert.deepEqual(M.lumpSpans(d, ms), { MH: { amount: 18.8, months: ['2026-06', '2026-07', '2026-08', '2026-09'] }, NB: { amount: 6, months: ms } });
-  // Later, MH has no shown month before his first cups, and NB's payment is older than the months shown.
-  assert.deepEqual(M.lumpSpans(d, ['2026-10', '2026-11', '2026-12']), {});
-  assert.deepEqual(M.lumpSpans(d, []), {});
+  const est = { ...cups(['2026-06', '2026-07', '2026-08', '2026-09'], 18.8, '2026-12-02'), payer: 'MH', estimate: true };
+  const d = base([est, { ...cups('2026-10', 1.2, '2026-12-02'), payer: 'MH' }, cups('2026-07', 1.8)]);
+  const s = M.estimateSpans(d, ms);
+  assert.deepEqual(Object.keys(s), ['MH']); assert.deepEqual(s.MH.months, ['2026-06', '2026-07', '2026-08', '2026-09']); near(s.MH.cups, 18.8 / .6);
+  // Only the shown part of it, in proportion.
+  const later = M.estimateSpans(d, ['2026-08', '2026-09', '2026-10']);
+  assert.deepEqual(later.MH.months, ['2026-08', '2026-09']); near(later.MH.cups, 18.8 / .6 / 2);
+  assert.deepEqual(M.estimateSpans(d, ['2026-10', '2026-11']), {});
+});
+test('estimateSpans: no span where the same person also has recorded cups', () => {
+  const est = { ...cups(['2026-06', '2026-07'], 6, '2026-08-01'), estimate: true };
+  assert.deepEqual(M.estimateSpans(base([est, cups('2026-07', 1.2)]), ['2026-06', '2026-07']), {});
+});
+test('estimated cups count like any cups for beans and money', () => {
+  const est = { ...cups(['2026-06', '2026-07'], 6, '2026-08-01'), estimate: true }, d = base([{ type: 'weigh', date: '2026-05-31', kg: 2 }, est]);
+  near(M.summary(d, '2026-08-01').stock, 2 - 10 * .02); near(M.summary(d, '2026-08-01').cupMoney, 6);
 });
 test('initials: first and last name, or the first two letters of a one-word name', () => {
   assert.equal(M.initials('Michael Heinzinger'), 'MH'); assert.equal(M.initials('Alfred Ferrer Florensa'), 'AF');
