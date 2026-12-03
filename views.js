@@ -99,7 +99,7 @@ export function overview(ctx) {
 const FILTERS = { all: 'All', owed: 'Not paid', cups: 'Cups', purchase: 'Beans', expense: 'Costs', income: 'Income', weigh: 'Weigh-ins', adjust: 'Known use', spending: 'All spending' };
 const keep = (f, e) => f === 'all' || (f === 'owed' ? isOwed(e) : f === 'spending' ? ['purchase', 'expense'].includes(e.type) : e.type === f);
 export const isFilter = f => Object.hasOwn(FILTERS, f);
-const FIRST = 40;
+const FIRST = 12;
 
 // Every entry, newest day first. Cups not paid yet sit at the end of the month they were drunk, with a Mark paid
 // button; the band above names who owes. Search and the pills narrow the list.
@@ -111,7 +111,10 @@ function book(ctx) {
   const draw = wait => {
     const narrowed = state.filter !== 'all' || !!state.query.trim();
     const es = newest(state.data).filter(e => keep(state.filter, e) && M.matches(e, state.query));
-    const some = narrowed || state.more ? es : es.slice(0, FIRST), days = new Map();
+    // Unless asked for more, only the newest days: about a dozen entries, never half a day.
+    let n = narrowed || state.more ? es.length : Math.min(FIRST, es.length);
+    while (n < es.length && M.entryDate(es[n]) === M.entryDate(es[n - 1])) n++;
+    const some = es.slice(0, n), days = new Map();
     for (const e of some) { const k = M.entryDate(e); days.set(k, [...(days.get(k) || []), e]); }
     const totals = (a, words) => [[sum(a, receivedFor), words[0]], [sum(a, spentOn), words[1]]].filter(([v]) => v > 0);
     const owing = a => sum(a.filter(isOwed), e => e.amount), owes = owing(es);

@@ -5,7 +5,7 @@
   --bg:#fbf6ee;--surface:#fffdf9;--sunk:#f1e7da;--ink:#2a1a12;--ink2:#6b5749;--line:#eadfd0;--field:#8c7968;
   --fill:#4a2c1b;--on-fill:#fff6ea;--accent:#7a4310;--soft:#f7e6c9;
   --hero:#3a2418;--hero-ink:#fff6ea;--hero2:#e9dccf;--crema:#f1c47e;--crema-ink:#2a1a12;
-  --s1:#8a4a12;--s2:#1b6c86;--heat:201 138 46;--bad:#a8202e;--bad-bg:#fbe6e2;--focus:#7a4310;--run:#4a2c1b;
+  --s1:#8a4a12;--s2:#1b6c86;--heat:201 138 46;--bad:#a8202e;--bad-bg:#fbe6e2;--focus:#7a4310;--run:#4a2c1b;--bean:#f1c47e;
   --display:"Archivo","Avenir Next","Segoe UI Variable Display",system-ui,sans-serif;
   --foot:calc(84px + env(safe-area-inset-bottom));
 }
@@ -14,14 +14,14 @@
   --bg:#2b1d16;--surface:#35251d;--sunk:#45322a;--ink:#f5e9dd;--ink2:#cbb6a4;--line:#4f3a2f;--field:#94806f;
   --fill:#e8b56c;--on-fill:#2b1d16;--accent:#f0be78;--soft:#4a3526;
   --hero:#45322a;--hero-ink:#f5e9dd;--hero2:#cbb6a4;--crema:#e8b56c;--crema-ink:#2b1d16;
-  --s1:#e8b56c;--s2:#7cc6dd;--heat:232 181 108;--bad:#ffb4a9;--bad-bg:#4a2420;--focus:#f0be78;--run:#f5e9dd;
+  --s1:#e8b56c;--s2:#7cc6dd;--heat:232 181 108;--bad:#ffb4a9;--bad-bg:#4a2420;--focus:#f0be78;--run:#f5e9dd;--bean:#2b1d16;
 }}
 :root[data-theme=dark]{
   color-scheme:dark;
   --bg:#2b1d16;--surface:#35251d;--sunk:#45322a;--ink:#f5e9dd;--ink2:#cbb6a4;--line:#4f3a2f;--field:#94806f;
   --fill:#e8b56c;--on-fill:#2b1d16;--accent:#f0be78;--soft:#4a3526;
   --hero:#45322a;--hero-ink:#f5e9dd;--hero2:#cbb6a4;--crema:#e8b56c;--crema-ink:#2b1d16;
-  --s1:#e8b56c;--s2:#7cc6dd;--heat:232 181 108;--bad:#ffb4a9;--bad-bg:#4a2420;--focus:#f0be78;--run:#f5e9dd;
+  --s1:#e8b56c;--s2:#7cc6dd;--heat:232 181 108;--bad:#ffb4a9;--bad-bg:#4a2420;--focus:#f0be78;--run:#f5e9dd;--bean:#2b1d16;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -66,6 +66,11 @@ summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--accent);width:
 .bar,main,#sample,#alert{max-width:1180px;margin-inline:auto;padding-inline:16px}
 .bar{display:flex;align-items:center;min-height:52px}
 .brand{font:600 1.25rem/1 var(--display);margin-right:auto;display:inline-flex;align-items:center;gap:8px}
+/* The logo takes the theme's own colours: a roast-brown tile with a crema bean in light, the reverse in dark */
+.logo{flex:none}
+.logo rect{fill:var(--fill)}
+.logo ellipse{fill:var(--bean)}
+.logo path{fill:none;stroke:var(--fill);stroke-width:3.6;stroke-linecap:round}
 /* Rarely needed, so at the foot of every page instead of a menu in the header */
 #foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding-top:8px;border-top:1px solid var(--line);font-size:.875rem;color:var(--ink2)}
 #foot span{margin-right:auto;overflow-wrap:anywhere}
@@ -339,7 +344,8 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 #pane .big>label{font-size:.8125rem}
 #pane .big-sub{font-size:.8125rem}
 #pane .finder input{min-height:42px;border:0;border-radius:12px;background:var(--sunk)}
-#pane .big-n input{width:auto;min-width:1.6ch;max-width:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;text-align:center;font:700 2.5rem/1.1 var(--display);font-stretch:125%;font-variant-numeric:tabular-nums}
+/* Left-aligned in a box that fits its digits, so the caret stands before the placeholder 0, not on it */
+#pane .big-n input{width:auto;min-width:1.6ch;max-width:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;text-align:left;font:700 2.5rem/1.1 var(--display);font-stretch:125%;font-variant-numeric:tabular-nums}
 #pane .big-n input[aria-invalid=true]{color:var(--bad)}
 #pane .big-n>span{font-size:1.75rem}
 #pane .row{min-height:46px;padding:4px 0}

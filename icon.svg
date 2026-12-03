@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#2b1a14"/>
+  <style>.t{fill:#4a2c1b}.b{fill:#f1c47e}.c{fill:none;stroke:#4a2c1b;stroke-width:3.6;stroke-linecap:round}@media(prefers-color-scheme:dark){.t{fill:#e8b56c}.b{fill:#2b1d16}.c{stroke:#e8b56c}}</style>
+  <rect class="t" width="64" height="64" rx="14"/>
   <g transform="rotate(40 32 32)">
-    <ellipse cx="32" cy="32" rx="14.5" ry="21" fill="#e8a94f"/>
-    <path d="M32 12.5C25.5 22 38.5 32 32 51.5" fill="none" stroke="#2b1a14" stroke-width="3.6" stroke-linecap="round"/>
+    <ellipse class="b" cx="32" cy="32" rx="14.5" ry="21"/>
+    <path class="c" d="M32 12.5C25.5 22 38.5 32 32 51.5"/>
   </g>
 </svg>

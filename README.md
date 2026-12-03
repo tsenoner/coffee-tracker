@@ -15,7 +15,8 @@ phone it is a sheet behind an Add entry button.
 Files: `app.js` (routes, saving, undo, the entry pane, light and dark), `quick.js` (the pane's "New entry": every
 kind of entry; Add links elsewhere open it), `entry.js` (editing an entry in the pane), `views.js` (the three views:
 Ledger, Money, Beans), `charts.js` (helpers and the line chart), `model.js` (calculations), `store.js`
-(GitHub API), `icon.svg` (logo and favicon; `apple-touch-icon.png` is the same bean, full-bleed, made with
+(GitHub API), `icon.svg` (the favicon, which follows the system's light or dark mode; the header draws the same bean inline so it
+follows the page's own switch; `apple-touch-icon.png` is the same bean, full-bleed, made with
 `rsvg-convert -w 180`).
 
 Light and coffee-dark colours follow the system until the switch in the header picks one; the choice is remembered on
