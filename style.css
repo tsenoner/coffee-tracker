@@ -38,10 +38,10 @@ a{color:var(--accent)}
    typing goes, and a field's edge darkens instead. */
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 main:focus,[tabindex="-1"]:focus{outline:none}
-input:not([type=checkbox],[type=radio]):focus-visible{outline:none;border-color:var(--focus)}
+input:not([type=checkbox],[type=radio]):focus-visible,textarea:focus-visible{outline:none;border-color:var(--focus)}
 
 /* Controls */
-input,button{font:inherit;color:inherit}
+input,textarea,button{font:inherit;color:inherit}
 input:not([type=checkbox],[type=radio]){width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--field);border-radius:8px;background:var(--surface)}
 input::placeholder{color:var(--ink2);opacity:1}
 input[type=date]{-webkit-appearance:none;appearance:none}
@@ -299,23 +299,24 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 .pills button:hover{color:var(--ink)}
 .pills [aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
 .pills [aria-pressed=true]:hover{color:var(--on-fill)}
-.days>*+*{margin-top:22px}
-.day .head{margin-bottom:0;padding-bottom:6px}
+.days>*+*{margin-top:14px}
+.day .head{margin-bottom:0;padding-bottom:4px}
 .day h2{font-size:1rem}
-/* One row shape for every entry: who or what with a quieter line under it, one value on the right */
+/* One row shape for every entry, always the same height: who or what, a quieter line that is cut off when it is
+   long (the whole text shows when the row is opened), and one value on the right */
 .ledger>li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}
-.ledger a{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:0 12px;min-height:54px;padding:8px 0;color:inherit;text-decoration:none}
+.ledger a{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:0 12px;min-height:52px;padding:6px 0;color:inherit;text-decoration:none}
 .ledger a:hover .t{text-decoration:underline;text-underline-offset:3px}
-.ledger .t{font-weight:600;overflow-wrap:anywhere}
+.ledger .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ledger .a{font-weight:600;white-space:nowrap;text-align:right}
-.ledger .d{grid-column:1/-1;font-size:.875rem;color:var(--ink2);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.ledger .d{grid-column:1/-1;grid-row:2;font-size:.875rem;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ledger .d:empty{display:none}
-.ledger .quiet{min-height:36px;padding:4px 12px;font-size:.875rem}
+.ledger .quiet{min-height:32px;padding:2px 12px;font-size:.875rem}
 /* The row open in the pane */
 .ledger li.on{background:var(--soft);box-shadow:-10px 0 0 var(--soft),10px 0 0 var(--soft);border-top-color:transparent}
 .ledger li.on+li{border-top-color:transparent}
 
-#pane{padding:14px 16px 0;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
+#pane{padding:14px 16px 0;border:1px solid var(--line);border-radius:20px;background:var(--surface);scroll-padding-bottom:124px}
 .quick,#entryForm,#entryBody>fieldset{display:flex;flex-direction:column;gap:12px}
 #entryBody>fieldset{border:0;margin:0;padding:0;min-width:0}
 .pane-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px}
@@ -350,7 +351,14 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 #pane .big-n>span{font-size:1.75rem}
 #pane .row{min-height:46px;padding:4px 0}
 #pane .row input{width:7em;min-height:38px;padding:4px 12px;border:1px solid transparent;border-radius:12px;background:var(--sunk);text-align:right}
-#pane .row #f_note,#pane .row #f_newpayer,#pane .row #qb_note{width:min(15em,100%);text-align:left}
+#pane .row #f_newpayer{width:min(15em,100%);text-align:left}
+/* The note takes the width beside its label and grows with its text while it is being written */
+#pane .note-row{align-items:flex-start}
+#pane .note-row .row-k{padding-top:8px}
+#pane .note-row .row-v{flex:1;margin-left:0}
+#pane .row textarea{display:block;width:100%;height:38px;min-height:38px;padding:8px 12px;border:1px solid transparent;border-radius:12px;background:var(--sunk);line-height:1.35;resize:none;overflow:hidden;white-space:nowrap}
+#pane .row textarea:focus{white-space:normal;overflow-wrap:anywhere}
+#pane .row textarea::placeholder{color:var(--ink2);opacity:1}
 #pane .row input[type=date]{width:auto}
 #pane .opt{min-height:36px;padding:0 10px;font-size:.875rem}
 #pane .extras{margin:0!important;padding-top:0;border:0}
@@ -361,6 +369,10 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 
 @media(min-width:40em){
   .band{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1.25fr)}
+  /* Wide enough for one line per entry */
+  .ledger a{grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;align-items:baseline;min-height:42px}
+  .ledger .d{grid-column:2;grid-row:1}
+  .ledger .a{grid-column:3;grid-row:1}
 }
 @media(min-width:56.25em){
   main[data-view=overview]{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);column-gap:40px;align-items:start}

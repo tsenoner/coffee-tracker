@@ -2,7 +2,7 @@
 // kind, faces for the people, one big number, then short rows. Enter saves; the kind, the month and the day
 // stay for the next one, so a tally sheet is one face and one number per person.
 import * as M from './model.js';
-import { h } from './charts.js';
+import { h, noteBox } from './charts.js';
 import { eur, kg, cupsText, describe } from './views.js';
 
 const $ = id => document.getElementById(id);
@@ -193,7 +193,8 @@ export function quickBar(ctx) {
       opt(q.when === 'yesterday', 'Yesterday', M.dayText(yday), () => { q.when = 'yesterday'; draw(); }, 'qb_yday'),
       q.when === 'day' ? h('input', { id: 'qb_day', type: 'date', max: pay() ? today : null, value: q.day, 'aria-label': label, onchange: ev => { q.day = ev.target.value; draw(); } })
         : opt(false, 'Other day', 'Pick a day', () => { q.when = 'day'; draw(); $('qb_day')?.focus(); }, 'qb_other')));
-    const note = row('Note', input('note', 'Note', { num: false, place: 'Optional' }));
+    const note = row('Note', noteBox({ id: 'qb_note', value: q.note, 'aria-label': 'Note', onenter: save, oninput: v => { q.note = v; q.error = ''; line.textContent = read().line; line.className = 'qb-line'; } }));
+    note.classList.add('note-row');
     const list = {
       pay: () => [months(), days('Paid'), note],
       tally: () => [months(), row('Paid', h('span', { className: 'sub' }, 'Not yet, so it shows as not paid')), note],

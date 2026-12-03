@@ -12,6 +12,17 @@ export function h(tag, props = {}, ...kids) {
   el.append(...kids.flat(2).filter(x => x != null && x !== false));
   return el;
 }
+// A note: one line until it has focus, then as tall as its text. Enter does not break the line; it saves.
+export function noteBox({ id, value, oninput, onenter, ...rest }) {
+  const el = h('textarea', { id, rows: 1, autocomplete: 'off', placeholder: 'Optional', value, ...rest });
+  // As tall as its text, and kept in view: the pane it sits in scrolls, with Save pinned over its foot.
+  const grow = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; el.scrollIntoView({ block: 'nearest' }); };
+  el.addEventListener('focus', grow);
+  el.addEventListener('input', () => { oninput(el.value.replace(/\s*\n\s*/g, ' ')); grow(); });
+  el.addEventListener('blur', () => { el.style.height = ''; el.scrollTop = 0; });
+  el.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); onenter(); } });
+  return el;
+}
 function s(tag, at = {}, text) {
   const e = document.createElementNS(NS, tag);
   for (const k in at) e.setAttribute(k, at[k]);

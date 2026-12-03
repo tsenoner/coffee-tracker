@@ -207,7 +207,8 @@ function route(ev) {
   }
   if (r.dialog) {
     if (state.view !== 'overview') showView('overview');
-    if (!dialog.isOpen()) { if (!ev) history.replaceState({ cold: true }, ''); openedInApp = !!ev && !history.state?.cold; opener = location.hash; }
+    if (!dialog.isOpen()) { if (!ev) history.replaceState({ cold: true }, ''); openedInApp = !!ev && !history.state?.cold; }
+    opener = location.hash;
     if (!dialog.open(r.dialog, r.arg)) { location.replace('#/'); return alertMsg('That entry no longer exists.'); }
     document.title = 'Edit entry · Coffee';
     render(); // the row being edited is marked in the ledger
@@ -296,6 +297,12 @@ $('lock').addEventListener('click', () => { if (dialog.dirty() && !confirm('Lock
 $('leaveSample').addEventListener('click', leave);
 // A link to a filtered list starts with an empty search.
 document.addEventListener('click', ev => { if (ev.target.closest('a[href*="?show="]')) { state.query = ''; scrolls.overview = 0; } });
+// Opening another entry while one is open replaces it in the history, so one Close or Esc leaves editing.
+document.addEventListener('click', ev => {
+  const a = ev.target.closest('a[href^="#/edit/"]');
+  if (!a || !dialog.isOpen() || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return;
+  ev.preventDefault(); location.replace(a.getAttribute('href'));
+});
 $('addBtn').addEventListener('click', () => { showAdd(); $('paneTitle')?.focus({ preventScroll: true }); });
 $('retry').addEventListener('click', () => location.reload());
 $('demo').addEventListener('click', () => open(new DemoStore(demoData()), 'Sample data', true));

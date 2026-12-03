@@ -2,7 +2,7 @@
 // people, one big number, then short rows. Close or a saved change brings "New entry" back.
 // Drafts live in memory only and survive closing the form.
 import * as M from './model.js';
-import { h } from './charts.js';
+import { h, noteBox } from './charts.js';
 import { eur, kg, cupsText, describe } from './views.js';
 
 const $ = id => document.getElementById(id);
@@ -110,7 +110,12 @@ export function entryDialog(ctx) {
     return h('div', { className: 'big' }, h('label', { htmlFor: 'f_' + k }, label),
       h('div', { className: 'big-n' }, unit === '€' && h('span', { 'aria-hidden': 'true' }, '€'), el, unit !== '€' && unit && h('span', { 'aria-hidden': 'true' }, unit)), line, err(k));
   }
-  const noteRow = () => row('Note', input('note', { num: false, place: 'Optional' }), 'note', 'f_note');
+  function noteRow() {
+    const el = noteBox({ id: 'f_note', value: d.v.note ?? '', ...bad('note'), onenter: () => form.requestSubmit(),
+      oninput: v => { d.v.note = v; if (touch('note')) { el.removeAttribute('aria-invalid'); $('e_note')?.remove(); body.querySelector('.alertbox')?.remove(); } receipt(); } });
+    const r = row('Note', el, 'note', 'f_note'); r.classList.add('note-row');
+    return r;
+  }
   // Today, yesterday, or a day picked in the date field.
   function dayRow(label) {
     const v = d.v, t = ctx.today(), y = dayBefore(t), f = dayKey();

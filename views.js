@@ -74,7 +74,7 @@ function what(e) {
 // One row shape for the whole ledger: who or what on the left with a quieter line under it, one value on the right.
 function row(ctx, e) {
   const on = ctx.editingId() === e.id;
-  return h('li', { className: on ? 'on' : '' }, h('a', { href: '#/edit/' + e.id, 'aria-current': on ? 'true' : null }, h('span', { className: 't' }, who(e)), h('span', { className: 'a' }, amount(e)), h('span', { className: 'd' }, what(e))),
+  return h('li', { className: on ? 'on' : '' }, h('a', { href: '#/edit/' + e.id, 'aria-current': on ? 'true' : null }, h('span', { className: 't' }, who(e)), h('span', { className: 'a' }, amount(e)), h('span', { className: 'd', title: what(e) }, what(e))),
     isOwed(e) && h('button', { type: 'button', className: 'quiet', 'data-pay': e.id, 'aria-label': `Mark paid: ${e.payer}, ${M.monthsText(e.months)}, ${eur(e.amount)}`, onclick: () => ctx.markPaid(e) }, 'Mark paid'));
 }
 const rows = (ctx, es) => h('ul', { className: 'ledger' }, es.map(e => row(ctx, e)));
@@ -99,7 +99,7 @@ export function overview(ctx) {
 const FILTERS = { all: 'All', owed: 'Not paid', cups: 'Cups', purchase: 'Beans', expense: 'Costs', income: 'Income', weigh: 'Weigh-ins', adjust: 'Known use', spending: 'All spending' };
 const keep = (f, e) => f === 'all' || (f === 'owed' ? isOwed(e) : f === 'spending' ? ['purchase', 'expense'].includes(e.type) : e.type === f);
 export const isFilter = f => Object.hasOwn(FILTERS, f);
-const FIRST = 12;
+const FIRST = 30;
 
 // Every entry, newest day first. Cups not paid yet sit at the end of the month they were drunk, with a Mark paid
 // button; the band above names who owes. Search and the pills narrow the list.
@@ -111,11 +111,11 @@ function book(ctx) {
   const draw = wait => {
     const narrowed = state.filter !== 'all' || !!state.query.trim();
     const es = newest(state.data).filter(e => keep(state.filter, e) && M.matches(e, state.query));
-    // Unless asked for more, only the newest days: about a dozen entries, never half a day.
-    let n = narrowed || state.more ? es.length : Math.min(FIRST, es.length);
-    while (n < es.length && M.entryDate(es[n]) === M.entryDate(es[n - 1])) n++;
-    const some = es.slice(0, n), days = new Map();
+    // Unless asked for more, only the newest entries are drawn; trim() then keeps as many as fit the window.
+    const open = narrowed || state.more, some = open ? es : es.slice(0, FIRST), days = new Map(), whole = new Map();
     for (const e of some) { const k = M.entryDate(e); days.set(k, [...(days.get(k) || []), e]); }
+    // A day's totals count the whole day, also when only part of it is shown.
+    for (const e of es) { const k = M.entryDate(e); if (days.has(k)) whole.set(k, [...(whole.get(k) || []), e]); }
     const totals = (a, words) => [[sum(a, receivedFor), words[0]], [sum(a, spentOn), words[1]]].filter(([v]) => v > 0);
     const owing = a => sum(a.filter(isOwed), e => e.amount), owes = owing(es);
     const text = !narrowed ? '' : [es.length === 1 ? '1 entry' : es.length + ' entries', ...(state.filter === 'cups' ? [cupsText(sum(es, M.cupsOf))] : []), ...totals(es, ['received', 'spent']).map(([v, w]) => `${eur(v)} ${w}`), ...(owes ? [eur(owes) + ' owed'] : [])].join(', ');
@@ -123,10 +123,23 @@ function book(ctx) {
     pills.replaceChildren(...Object.entries(FILTERS).filter(([v]) => v !== 'spending' || state.filter === v).map(([v, t]) => h('button', { type: 'button', id: 'show_' + v, 'aria-pressed': String(state.filter === v),
       onclick: () => { ctx.setFilter(v); draw(); document.getElementById('show_' + v)?.focus(); } }, t)));
     const day = (title, right, list) => h('section', { className: 'day' }, h('div', { className: 'head' }, h('h2', {}, title), h('span', { className: 'sub' }, right)), rows(ctx, list));
-    out.replaceChildren(...[...days].map(([d, a]) => day(dayHead(d), [...totals(a, ['in', 'out']).map(([v, w]) => `${w} ${eur(v)}`), ...(owing(a) ? [`owed ${eur(owing(a))}`] : [])].join(', '), a)),
-      ...(some.length < es.length ? [h('button', { type: 'button', className: 'link', id: 'older', onclick: () => { state.more = true; draw(); out.querySelector('.day:nth-last-child(1) a')?.focus({ preventScroll: true }); } }, `Show all ${state.data.entries.length} entries`)] : []),
+    out.replaceChildren(...[...days].map(([d, a]) => day(dayHead(d), [...totals(whole.get(d), ['in', 'out']).map(([v, w]) => `${w} ${eur(v)}`), ...(owing(whole.get(d)) ? [`owed ${eur(owing(whole.get(d)))}`] : [])].join(', '), a)),
+      ...(!open && es.length > 3 ? [h('button', { type: 'button', className: 'link', id: 'older', onclick: () => { const from = out.querySelectorAll('.ledger>li:not([hidden])').length; state.more = true; draw(); out.querySelectorAll('.ledger a')[from]?.focus({ preventScroll: true }); } }, `Show all ${state.data.entries.length} entries`)] : []),
       ...(es.length ? [] : [h('div', { className: 'empty' }, h('p', {}, 'No entries match.'), h('button', { type: 'button', className: 'link', onclick: () => { state.query = q.value = ''; ctx.setFilter('all'); draw(); q.focus(); } }, 'Clear search and filter'))]));
+    if (out.isConnected) trim(); else queueMicrotask(trim);
   };
+  // Opened plain, the Ledger is one page: entries that would not fit the window wait behind "Show all".
+  function trim() {
+    if (!out.isConnected || state.more || state.filter !== 'all' || state.query.trim()) return;
+    // Down to the foot of the window, or of the entry pane beside the list where that reaches further.
+    const rows = [...out.querySelectorAll('.ledger>li')], pane = document.getElementById('pane').getBoundingClientRect();
+    const limit = Math.max(innerHeight - 170, pane.height ? pane.bottom + scrollY - 56 : 0);
+    const keep = Math.max(rows.filter(li => li.getBoundingClientRect().bottom + scrollY <= limit).length, Math.min(3, rows.length));
+    rows.forEach((li, i) => { li.hidden = i >= keep; });
+    for (const d of out.querySelectorAll('.day')) d.hidden = !d.querySelector('li:not([hidden])');
+    const more = document.getElementById('older');
+    if (more) more.hidden = keep === state.data.entries.length;
+  }
   const q = h('input', { id: 'q', type: 'search', autocomplete: 'off', placeholder: 'Search payer, note, amount or month', 'aria-label': 'Search the ledger', value: state.query, oninput: () => { state.query = q.value; draw(true); } });
   draw();
   return h('section', { className: 'book', 'aria-label': 'All entries' }, h('div', { className: 'find' }, q, pills), count, out);
