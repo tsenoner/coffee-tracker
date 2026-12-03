@@ -109,7 +109,7 @@ export function overview(ctx) {
           owers.length ? h('ul', { className: 'owers' }, owers.map(([p, c]) => h('li', {}, h('button', { type: 'button', 'aria-label': `Settle up with ${p}, ${eur(c / 100)}`, onclick: () => settleFrom(ctx, p, c) },
             h('span', { className: 'ini', 'aria-hidden': 'true' }, M.initials(p)), h('span', { className: 'sub' }, p.split(' ')[0]), h('b', {}, eur(c / 100))))))
             : nothing('Nobody owes anything.')),
-        h('section', { className: 'stack' }, h('h2', {}, r.until && s.stock > 0 ? `Beans last until about ${about(r.until, today)}` : 'Beans'), runwayStrip(data, today, s))))];
+        h('section', { className: 'stack' }, h('h2', {}, r.until && s.stock > 0 ? `Beans predicted to last until ${about(r.until, today)}` : 'Beans'), runwayStrip(data, today, s))))];
 }
 
 // Money on one screen: the result over time and who drank it on the left, how it adds up and what was spent on
@@ -139,22 +139,23 @@ export function money(ctx) {
     h('div', { className: 'actions' }, h('a', { className: 'more', href: '#/entries?show=spending' }, 'See all spending'), h('a', { className: 'more', href: '#/add/expense' }, 'Add a cost')));
   return [title, h('div', { className: 'cols money-cols' }, h('div', { className: 'col' }, running, cupsGrid(ctx, f)), h('div', { className: 'col' }, adds, spending))];
 }
-// Cups per person over the last six months of the period, darker for more. A lump sum for coffee nobody wrote
-// down has no month to go in, so a line under the grid names it while it falls in those months, then it drops off.
+// Cups per person over the last six months of the period, darker for more. A lump sum for coffee nobody wrote down
+// spans the person's empty months before their first recorded cups: earlier, but in no month in particular.
 function cupsGrid(ctx, f) {
   const data = ctx.state.data, by = M.cupsByPayerMonth(data), price = data.settings.price;
-  const months = [...new Set(Object.values(by).flatMap(o => Object.keys(o)))].filter(m => m >= f).sort().slice(-6);
-  const total = p => sum(months, m => by[p]?.[m] || 0), people = Object.keys(by).filter(p => total(p)).sort((a, b) => total(b) - total(a));
+  const months = [...new Set(Object.values(by).flatMap(o => Object.keys(o)))].filter(m => m >= f).sort().slice(-6), spans = M.lumpSpans(data, months);
+  const total = p => sum(months, m => by[p]?.[m] || 0), people = [...new Set([...Object.keys(by).filter(p => total(p)), ...Object.keys(spans)])].sort((a, b) => total(b) - total(a));
   const max = Math.max(1, ...people.flatMap(p => months.map(m => by[p]?.[m] || 0)));
   const heat = v => { const c = h('td', {}, v ? String(Math.round(v)) : ''); if (v) c.style.background = `rgb(var(--heat) / ${(0.14 + v / max * 0.6).toFixed(2)})`; return c; };
-  const lumps = Object.entries(months.length ? M.lumpSums(data, months[0]) : {});
+  const span = (p, s) => h('td', { className: 'est', colSpan: s.months.length, title: `${eur(s.amount)} paid for coffee nobody wrote down, before ${M.monthText(M.nextMonth(s.months.at(-1)))}` },
+    `≈ ${Math.round(s.amount / price)} cups, untracked`);
+  const cells = p => months.map(m => !spans[p]?.months.includes(m) ? heat(by[p]?.[m] || 0) : m === spans[p].months[0] ? span(p, spans[p]) : null);
   return h('section', { className: 'stack' }, h('div', { className: 'head' }, h('h2', {}, 'Cups by person and month'), h('span', { className: 'sub' }, 'By the month drunk')),
     months.length ? h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Cups by person and month' },
       h('table', { className: 'heat' }, h('caption', { className: 'sr' }, 'Cups by person and month, by the month drunk'),
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Who'), months.map(m => h('th', { scope: 'col' }, M.monthShort(m).replace(/ \d+$/, ''))))),
-        h('tbody', {}, people.map(p => h('tr', {}, h('th', { scope: 'row' }, p), months.map(m => heat(by[p]?.[m] || 0)))))))
-      : h('p', {}, 'Nothing in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')),
-    lumps.map(([p, v]) => h('p', { className: 'sub' }, `Not in the grid: ${eur(v)} from ${p} for earlier coffee nobody wrote down, about ${cupsText(Math.round(v / price))}.`)));
+        h('tbody', {}, people.map(p => h('tr', {}, h('th', { scope: 'row' }, p), cells(p))))))
+      : h('p', {}, 'Nothing in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')));
 }
 export function beans(ctx) {
   const { data } = ctx.state, f = from(ctx), today = ctx.today();
@@ -172,7 +173,7 @@ export function beans(ctx) {
       h('section', { className: 'surface stack' }, h('h2', {}, kg(s.stock) + ' left'),
         h('p', { className: 'sub' }, s.stock < 0 ? 'Below zero: a purchase or weigh-in is missing.' : `Estimate. ${cupsLeft(data, s.stock)}. ${s.lastWeigh ? `Weighed ${M.dayText(s.lastWeigh.date)}.` : 'Never weighed.'}`),
         addWeigh('Add a weigh-in')),
-      h('section', { className: 'surface stack' }, h('h2', {}, rw.until && s.stock > 0 ? `Last until about ${about(rw.until, today)}` : 'How long they last'), runwayStrip(data, today, s))),
+      h('section', { className: 'surface stack' }, h('h2', {}, rw.until && s.stock > 0 ? `Predicted to last until ${about(rw.until, today)}` : 'How long they last'), runwayStrip(data, today, s))),
     h('section', { className: 'surface stack' }, h('div', { className: 'head' }, h('h3', {}, 'Beans in stock'), h('div', { className: 'legend' }, pts.some(p => p.bought) && h('span', { className: 'bought' }, 'bought'), pts.some(p => p.weighed) && h('span', { className: 'weighed' }, 'weighed'))),
       timeChart(pts.map(p => ({ t: ms(p.date), y: p.kg, dot: p.weighed ? 2 : p.bought ? 1 : 0, read: `${M.dayText(p.date)}: ${kg(p.kg)}${p.bought ? `, bought ${+p.bought.toFixed(2)} kg` : ''}${p.weighed ? ', weighed' : ''}` })),
         { title: pts.length ? `Beans in stock, ${M.dayText(pts[0].date)} to ${M.dayText(pts.at(-1).date)}, now ${kg(pts.at(-1).kg)}` : '', fmt: (v, d) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + ' kg', onAll: showAll(ctx) }),

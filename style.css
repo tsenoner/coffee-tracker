@@ -315,6 +315,7 @@ dialog::backdrop{background:rgb(20 12 8/.5)}
 .mgrid-y{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:8px}
 .mgrid-m .opts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
 .mgrid-m .opt{padding:0}
+.heat td.est{border:1.5px dashed var(--field);color:var(--ink2);font-size:.8125rem;white-space:nowrap}
 #entryBody .extras{margin-top:12px!important;padding-top:0;border:0}
 .note{padding:8px 12px;border-radius:8px;background:var(--sunk);font-size:.875rem}
 .alertbox{padding:12px;border-radius:8px;background:var(--bad-bg);color:var(--bad);font-weight:600}

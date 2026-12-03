@@ -172,6 +172,19 @@ export function lumpSums(d, since = '') {
   return { ...out };
 }
 
+// Where a lump sum shows in a grid of months: across the shown months before the payer's first recorded cups,
+// while it was paid in or after the first shown month. Empty when there is no such month.
+export function lumpSpans(d, months) {
+  const out = {};
+  if (!months.length) return out;
+  for (const [p, amount] of Object.entries(lumpSums(d, months[0]))) {
+    const first = of(d, 'cups').filter(e => e.payer === p).flatMap(e => e.months).sort()[0];
+    const span = months.filter(m => !first || m < first);
+    if (span.length) out[p] = { amount, months: span };
+  }
+  return out;
+}
+
 // A payment that also settles what the payer owes: their unpaid cups, and the cents left for new cups.
 // restCents below 0 means the payment does not cover the debt.
 export function settlement(d, payer, paidCents) {

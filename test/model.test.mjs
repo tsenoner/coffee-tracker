@@ -126,6 +126,15 @@ test('lumpSums: since a month, only lump sums paid in or after it', () => {
   assert.deepEqual(M.lumpSums(d, '2026-06'), { MH: 18.8 });
   assert.deepEqual(M.lumpSums(d, '2027-01'), {});
 });
+test('lumpSpans: a lump sum spans the shown months before the payer\'s first recorded cups', () => {
+  const ms = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+  const d = base([{ type: 'income', date: '2026-12-02', amount: 18.8, payer: 'MH' }, { ...cups('2026-10', 1.2, '2026-12-02'), payer: 'MH' },
+    { type: 'income', date: '2026-07-01', amount: 6, payer: 'NB' }, { type: 'income', date: '2026-01-05', amount: 9, payer: 'OLD' }]);
+  assert.deepEqual(M.lumpSpans(d, ms), { MH: { amount: 18.8, months: ['2026-06', '2026-07', '2026-08', '2026-09'] }, NB: { amount: 6, months: ms } });
+  // Later, MH has no shown month before his first cups, and NB's payment is older than the months shown.
+  assert.deepEqual(M.lumpSpans(d, ['2026-10', '2026-11', '2026-12']), {});
+  assert.deepEqual(M.lumpSpans(d, []), {});
+});
 test('initials: first and last name, or the first two letters of a one-word name', () => {
   assert.equal(M.initials('Michael Heinzinger'), 'MH'); assert.equal(M.initials('Alfred Ferrer Florensa'), 'AF');
   assert.equal(M.initials('Gagneurlab'), 'Ga'); assert.equal(M.initials('Søren Ødegaard'), 'SØ');
