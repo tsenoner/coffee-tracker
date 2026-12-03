@@ -38,12 +38,11 @@ a{color:var(--accent)}
    typing goes, and a field's edge darkens instead. */
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 main:focus,[tabindex="-1"]:focus{outline:none}
-input:not([type=checkbox],[type=radio]):focus-visible,select:focus-visible{outline:none;border-color:var(--focus)}
+input:not([type=checkbox],[type=radio]):focus-visible{outline:none;border-color:var(--focus)}
 
 /* Controls */
-input,select,button{font:inherit;color:inherit}
-input:not([type=checkbox],[type=radio]),select{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--field);border-radius:8px;background:var(--surface)}
-select{-webkit-appearance:none;appearance:none;padding-right:36px!important;background-image:linear-gradient(45deg,transparent 50%,var(--ink2) 50%),linear-gradient(-45deg,transparent 50%,var(--ink2) 50%);background-position:right 19px center,right 13px center;background-size:6px 6px;background-repeat:no-repeat}
+input,button{font:inherit;color:inherit}
+input:not([type=checkbox],[type=radio]){width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--field);border-radius:8px;background:var(--surface)}
 input::placeholder{color:var(--ink2);opacity:1}
 input[type=date]{-webkit-appearance:none;appearance:none}
 button{cursor:pointer;min-height:44px;border:0;border-radius:8px;background:none;padding:8px 12px}
@@ -111,9 +110,6 @@ dl{margin:0}
 .track{grid-column:1/-1;height:10px;border-radius:5px;background:var(--sunk)}
 .track>div{height:100%;min-width:4px;border-radius:5px;background:var(--s1)}
 .spend .total{font-weight:600;border-top:2px solid var(--field)}
-.period{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-.period label{font-weight:400;font-size:.875rem;color:var(--ink2)}
-.period select{width:auto;max-width:100%;min-width:0}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.875rem}
 caption{text-align:left;padding-bottom:8px;color:var(--ink2)}
@@ -130,7 +126,6 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 .legend .bought::before{content:"●";color:var(--s1)}
 .legend .weighed::before{content:"◆";color:var(--s2)}
 
-.two{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
 
 /* G: light and dark switch */
 .theme{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;background:var(--sunk);font-size:.875rem;font-weight:600}
@@ -152,7 +147,6 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 .runway .track>div{height:100%;border-radius:6px;background:var(--run)}
 .runway .ticks{display:grid;margin-top:6px;font-size:.75rem;color:var(--ink2)}
 .runway .sub{margin-top:8px}
-.grid2{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 .heat td{text-align:center;border-radius:6px;border-top:0;padding:5px 4px}
 .heat th,.heat td{border-top:0}
 .heat tbody th{font-weight:600;padding-right:12px;line-height:1.25}
@@ -241,15 +235,12 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   #toast{bottom:24px}
 }
 @media(min-width:56.25em){
-  .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px 24px;align-items:start}
   .cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px;align-items:start}
-  .grid2{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 }
 @media(max-width:24.9em){th,td{padding-inline:5px}}
 @media(forced-colors:active){
   .surface,.empty,#toast,#pane{border:1px solid CanvasText}
   [aria-pressed=true]{outline:2px solid Highlight}
-  select{appearance:auto}
   .primary{border:1px solid CanvasText}
   nav a{border-color:Canvas}
   nav a[aria-current]{border-top-color:Highlight;border-bottom-color:Highlight}
@@ -262,11 +253,10 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   .heat{border-spacing:2px}.heat td{min-width:30px}.heat th,.heat td{padding-inline:2px}.heat tbody th{padding-right:6px}.heat thead th{font-size:.8125rem}
   .theme{padding:0 12px}
 }
-/* Money on one screen: compact rows, the period picker beside the chart it changes, the fund row in crema as on the Ledger */
+/* Money and Beans on one screen each: compact rows, the period pills beside the chart they change, the fund row in crema */
 .head-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
-.head-r .period label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.head-r .period select{min-height:36px;padding:4px 12px;font-size:.875rem;border-radius:999px;background-color:var(--sunk);border-color:transparent}
 .money-cols .plot{height:150px}
+.money-cols .tall .plot{height:200px}
 .money-cols .heat td,.money-cols .heat tbody th{padding-block:3px}
 .money-cols .steps>div{padding:6px 0}
 .money-cols .steps .fund{margin-top:6px;padding:8px 12px;border:0;border-radius:12px;background:var(--crema);color:var(--crema-ink)}
@@ -274,6 +264,9 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 .money-cols .track{height:8px}
 .quiet-details summary{min-height:32px;padding:4px 0;font-size:.875rem}
 .quiet-details>*+*{margin-top:8px}
+.head-r .pills button{min-height:32px;padding:0 10px}
+.money-cols .legend{margin-top:6px}
+.money-cols .actions .more{min-height:36px}
 
 /* The Ledger: one band says where things stand, each figure with what explains it. Under it the whole book on
    the left and the entry pane on the right, which stays in view while the book scrolls. */
@@ -396,6 +389,6 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   .band-fund{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 12px}
   .band-fund .sub{flex-basis:100%}
   /* The pills stay on one line and scroll sideways */
-  .pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
-  .pills button{flex:none}
+  .find .pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
+  .find .pills button{flex:none}
 }

@@ -14,7 +14,8 @@ const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
 const spentOn = e => e.type === 'purchase' ? e.paid : e.type === 'expense' ? e.amount : 0;
 const receivedFor = e => (e.type === 'cups' && e.paid_on) || e.type === 'income' ? e.amount : 0;
 const h1 = t => h('h1', { id: 'h1', tabIndex: -1 }, t);
-const numbers = (...a) => h('details', {}, h('summary', {}, 'Show the numbers'), h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': a[0] }, table(...a)));
+// The figures behind a chart, folded away, with the caveat that belongs to them.
+const numbers = (note, ...a) => h('details', { className: 'quiet-details' }, h('summary', {}, 'Show the numbers'), note && h('p', { className: 'sub' }, note), h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': a[0] }, table(...a)));
 
 export function describe(e) {
   if (e.type === 'cups') return `${e.payer}, ${e.estimate ? `≈ ${Math.round(M.cupsOf(e))} cups, estimated` : cupsText(M.cupsOf(e))}`;
@@ -31,17 +32,17 @@ function amount(e) {
 const newest = data => data.entries.map((e, i) => [e, i]).sort(([a, i], [b, j]) => { const x = M.entryDate(a), y = M.entryDate(b); return x === y ? j - i : x < y ? 1 : -1; }).map(([e]) => e);
 const cupsLeft = (data, stock) => `About ${Math.max(0, Math.round(stock * 1000 / data.settings.dose))} cups`;
 
+// How far back the charts on Money and Beans look.
 function period(ctx) {
-  const opts = { all: 'All time', 12: 'Last 12 months', 24: 'Last 24 months' };
-  const sel = h('select', { id: 'period', onchange: ev => { ctx.state.range = ev.target.value; ctx.render(); } }, Object.entries(opts).map(([v, t]) => h('option', { value: v, selected: v === ctx.state.range }, t)));
-  return h('div', { className: 'period' }, h('label', { htmlFor: 'period' }, 'Period'), sel);
+  return h('div', { className: 'pills', role: 'group', 'aria-label': 'Period' }, [['12', '12 months'], ['24', '24 months'], ['all', 'All time']].map(([v, t]) =>
+    h('button', { type: 'button', id: 'period_' + v, 'aria-pressed': String(v === ctx.state.range), onclick: () => { ctx.state.range = v; ctx.render(); } }, t)));
 }
 function from(ctx) {
   if (ctx.state.range === 'all') return '0000-00';
   const [y, m] = ctx.today().slice(0, 7).split('-').map(Number);
   return new Date(Date.UTC(y, m - Number(ctx.state.range), 1)).toISOString().slice(0, 7);
 }
-const showAll = ctx => () => { ctx.state.range = 'all'; ctx.render(); document.getElementById('period')?.focus(); };
+const showAll = ctx => () => { ctx.state.range = 'all'; ctx.render(); document.getElementById('period_all')?.focus(); };
 const nothing = text => h('p', { className: 'empty' }, text);
 
 // "mid-April": a date said the way people plan, not to the day.
@@ -143,9 +144,8 @@ export function money(ctx) {
     timeChart(res.map(x => ({ t: ms(x.month + '-01'), y: x.total, read: `${M.monthText(x.month)}: ${eur(x.total)}, ${x.change >= 0 ? '+' : ''}${eur(x.change)} that month` })),
       { title: res.length ? `Running result, ${M.monthText(res[0].month)} to ${M.monthText(res.at(-1).month)}, now ${eur(res.at(-1).total)}` : '', fmt: eurAxis, onAll: showAll(ctx),
         rest: 'Earned on recorded cups, by month. Above zero is ahead.' }),
-    res.length > 0 && h('details', { className: 'quiet-details' }, h('summary', {}, 'Show the numbers'),
-      h('p', { className: 'sub' }, 'Uses the average price of all beans bought, so a new purchase can shift earlier months. Leaves out unrecorded coffee and other income.'),
-      h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Running result by month' }, table('Running result by month', ['Month', 'Change', 'Total'], res.map(x => [M.monthShort(x.month), eur(x.change), eur(x.total)]).reverse()))));
+    res.length > 0 && numbers('Uses the average price of all beans bought, so a new purchase can shift earlier months. Leaves out unrecorded coffee and other income.',
+      'Running result by month', ['Month', 'Change', 'Total'], res.map(x => [M.monthShort(x.month), eur(x.change), eur(x.total)]).reverse()));
   const adds = h('section', { className: 'stack', id: 'adds' }, h('div', { className: 'head' }, h('h2', {}, 'How that adds up'), right('All time')),
     h('dl', { className: 'steps' }, step('Cups, including unpaid', s.cupMoney), step('Beans in those cups', -s.beanCost), Object.entries(s.cat).map(([k, v]) => step(k, -v)), step('Earned on recorded cups', s.beforeOwn, 'total'),
       step('Unrecorded coffee and known use', s.unrecordedCost), step('Other income', s.income), step('Coffee fund now', s.position, 'total fund')),
@@ -172,35 +172,36 @@ function cupsGrid(ctx, f) {
         h('tbody', {}, people.map(p => h('tr', {}, h('th', { scope: 'row' }, p), cells(p))))))
       : h('p', {}, 'Nothing in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')));
 }
+// Beans on one screen, laid out like Money: the stock over time and how it compares with the weigh-ins on the
+// left, how long the beans last and what they cost on the right. Sections without boxes.
 export function beans(ctx) {
-  const { data } = ctx.state, f = from(ctx), today = ctx.today();
-  const s = M.summary(data, today), st = M.stockSeries(data, today), addWeigh = t => h('a', { className: 'more', href: '#/add/weigh' }, t);
-  if (!st.points.length) return [h1('Beans'), h('div', { className: 'empty' }, h('p', {}, 'Nothing recorded yet.'), h('a', { className: 'more', href: '#/add/purchase' }, 'Add beans bought'))];
+  const { data } = ctx.state, f = from(ctx), today = ctx.today(), title = h('h1', { id: 'h1', tabIndex: -1, className: 'sr' }, 'Beans');
+  const s = M.summary(data, today), st = M.stockSeries(data, today), add = (t, kind) => h('a', { className: 'more', href: '#/add/' + kind }, t);
+  if (!st.points.length) return [title, h('div', { className: 'empty' }, h('p', {}, 'Nothing recorded yet.'), add('Add beans bought', 'purchase'))];
   const inR = d => d.slice(0, 7) >= f, pts = st.points.filter(p => p.date <= today && inR(p.date)), gaps = st.gaps.filter(g => inR(g.to)).reverse(), pu = M.purchases(data).filter(p => inR(p.date));
   const cups = x => Math.round(x * 1000 / data.settings.dose), weighs = data.entries.filter(e => e.type === 'weigh').length, g = gaps[0];
-  const span = g => { const t = d => M.dayText(d).replace(' ', '\u00a0'); return `${g.from.slice(0, 4) === g.to.slice(0, 4) ? t(g.from).slice(0, -5) : t(g.from)} – ${t(g.to)}`; };
+  const span = g => { const t = d => M.dayText(d).replace(' ', ' '); return `${g.from.slice(0, 4) === g.to.slice(0, 4) ? t(g.from).slice(0, -5) : t(g.from)} – ${t(g.to)}`; };
   const verdict = g && `Between ${M.dayText(g.from)} and ${M.dayText(g.to)}, ` + (Math.abs(g.unrecorded) < 0.05 ? 'use matches what was recorded.' : g.unrecorded > 0
     ? `${kg(g.unrecorded)} more was used than recorded, about ${cups(g.unrecorded)} cups.` : `${kg(-g.unrecorded)} less was used than recorded. Check the weigh-ins.`);
   const priceRead = p => `${M.dayText(p.date)}: ${eur(p.perKg)} per kg${p.listPerKg > p.perKg + .005 ? ` (${eur(p.listPerKg)} before discount)` : ''}, ${+p.kg.toFixed(2)} kg for ${eur(p.paid)}${p.note ? ', ' + p.note : ''}`;
-  const rw = M.runway(data, today);
-  return [h('div', { className: 'head' }, h1('Beans'), period(ctx)),
-    h('div', { className: 'grid2' },
-      h('section', { className: 'surface stack' }, h('h2', {}, kg(s.stock) + ' left'),
-        h('p', { className: 'sub' }, s.stock < 0 ? 'Below zero: a purchase or weigh-in is missing.' : `Estimate. ${cupsLeft(data, s.stock)}. ${s.lastWeigh ? `Weighed ${M.dayText(s.lastWeigh.date)}.` : 'Never weighed.'}`),
-        addWeigh('Add a weigh-in')),
-      h('section', { className: 'surface stack' }, h('h2', {}, rw.until && s.stock > 0 ? `Predicted to last until ${about(rw.until, today)}` : 'How long they last'), runwayStrip(data, today, s))),
-    h('section', { className: 'surface stack' }, h('div', { className: 'head' }, h('h3', {}, 'Beans in stock'), h('div', { className: 'legend' }, pts.some(p => p.bought) && h('span', { className: 'bought' }, 'bought'), pts.some(p => p.weighed) && h('span', { className: 'weighed' }, 'weighed'))),
-      timeChart(pts.map(p => ({ t: ms(p.date), y: p.kg, dot: p.weighed ? 2 : p.bought ? 1 : 0, read: `${M.dayText(p.date)}: ${kg(p.kg)}${p.bought ? `, bought ${+p.bought.toFixed(2)} kg` : ''}${p.weighed ? ', weighed' : ''}` })),
-        { title: pts.length ? `Beans in stock, ${M.dayText(pts[0].date)} to ${M.dayText(pts.at(-1).date)}, now ${kg(pts.at(-1).kg)}` : '', fmt: (v, d) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + ' kg', onAll: showAll(ctx) }),
-      h('p', { className: 'sub' }, 'Estimate by month drunk. Below zero means something was recorded late or miscounted.'),
-      pts.length > 0 && numbers('Beans in stock', ['Date', 'kg'], pts.filter((p, i) => p.weighed || p.bought || p.date.endsWith('-01') || i === pts.length - 1).map(p => [M.dayText(p.date) + (p.weighed ? ', weighed' : p.bought ? ', bought' : ''), p.kg.toFixed(2)]).reverse())),
-    h('div', { className: 'two' },
-      h('section', { className: 'surface stack' }, h('h3', {}, 'Weigh-ins against recorded use'),
-        gaps.length ? [h('p', {}, verdict), h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Weigh-ins against recorded use' }, table('Weigh-ins against recorded use', ['Period', 'Recorded', 'Not recorded', 'Cups'], gaps.map(g => [span(g), kg(g.recorded), kg(g.unrecorded), String(cups(g.unrecorded))]))),
-          h('p', { className: 'sub' }, 'Not recorded means your own cups, cups not written down, and spills, together.')]
-          : weighs < 2 ? [h('p', {}, 'Add two weigh-ins to compare them with recorded use.'), addWeigh('Add a weigh-in')]
-            : h('p', {}, 'No pair of weigh-ins in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time'))),
-      h('section', { className: 'surface stack' }, h('h3', {}, 'Price per kg'),
-        !M.purchases(data).length ? h('p', {}, 'No beans bought yet.') : timeChart(pu.map(p => ({ t: ms(p.date), y: p.perKg, dot: 1, read: priceRead(p) })), { title: pu.length ? `Price per kg of ${plural(pu.length, 'purchase')}, latest ${eur(pu.at(-1).perKg)}` : '', fmt: eurAxis, line: false, onAll: showAll(ctx) }),
-        pu.length > 0 && numbers('Price per kg by purchase', ['Date', 'kg', 'Paid', 'Per kg', 'Before discount', 'Note'], pu.map(p => [M.dayText(p.date), String(+p.kg.toFixed(2)), eur(p.paid), eur(p.perKg), eur(p.listPerKg), p.note]).reverse())))];
+  const rw = M.runway(data, today), right = (...a) => h('span', { className: 'sub' }, ...a);
+  const stock = h('section', { className: 'stack tall' },
+    h('div', { className: 'head' }, h('h2', {}, 'Beans in stock'), h('div', { className: 'head-r' }, right(h('b', {}, kg(s.stock)), ' now'), period(ctx))),
+    timeChart(pts.map(p => ({ t: ms(p.date), y: p.kg, dot: p.weighed ? 2 : p.bought ? 1 : 0, read: `${M.dayText(p.date)}: ${kg(p.kg)}${p.bought ? `, bought ${+p.bought.toFixed(2)} kg` : ''}${p.weighed ? ', weighed' : ''}` })),
+      { title: pts.length ? `Beans in stock, ${M.dayText(pts[0].date)} to ${M.dayText(pts.at(-1).date)}, now ${kg(pts.at(-1).kg)}` : '', fmt: (v, d) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + ' kg', onAll: showAll(ctx) }),
+    h('div', { className: 'legend' }, pts.some(p => p.bought) && h('span', { className: 'bought' }, 'bought'), pts.some(p => p.weighed) && h('span', { className: 'weighed' }, 'weighed')),
+    pts.length > 0 && numbers('An estimate, counted by the month drunk. Below zero means something was recorded late or miscounted.',
+      'Beans in stock', ['Date', 'kg'], pts.filter((p, i) => p.weighed || p.bought || p.date.endsWith('-01') || i === pts.length - 1).map(p => [M.dayText(p.date) + (p.weighed ? ', weighed' : p.bought ? ', bought' : ''), p.kg.toFixed(2)]).reverse()));
+  const against = h('section', { className: 'stack' }, h('h2', {}, 'Weigh-ins against recorded use'),
+    gaps.length ? [h('p', {}, verdict), h('div', { className: 'scroll', role: 'region', tabIndex: 0, 'aria-label': 'Weigh-ins against recorded use' }, table('Weigh-ins against recorded use', ['Period', 'Recorded', 'Not recorded', 'Cups'], gaps.map(g => [span(g), kg(g.recorded), kg(g.unrecorded), String(cups(g.unrecorded))]))),
+      h('p', { className: 'sub' }, 'Not recorded means your own cups, cups not written down, and spills, together.')]
+      : weighs < 2 ? h('p', { className: 'sub' }, 'Two weigh-ins are needed to compare them with recorded use.')
+        : h('p', {}, 'No pair of weigh-ins in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')));
+  const lasts = h('section', { className: 'stack' }, h('h2', {}, rw.until && s.stock > 0 ? `Predicted to last until ${about(rw.until, today)}` : 'How long they last'), runwayStrip(data, today, s),
+    h('p', { className: 'sub' }, s.stock < 0 ? 'Below zero: a purchase or weigh-in is missing.' : `${cupsLeft(data, s.stock)} left. ${s.lastWeigh ? `Weighed ${M.dayText(s.lastWeigh.date)}.` : 'Never weighed.'}`),
+    h('div', { className: 'actions' }, add('Add a weigh-in', 'weigh'), add('Add beans bought', 'purchase')));
+  const price = h('section', { className: 'stack' }, h('h2', {}, 'Price per kg'),
+    !M.purchases(data).length ? h('p', { className: 'sub' }, 'No beans bought yet.') : timeChart(pu.map(p => ({ t: ms(p.date), y: p.perKg, dot: 1, read: priceRead(p) })), { title: pu.length ? `Price per kg of ${plural(pu.length, 'purchase')}, latest ${eur(pu.at(-1).perKg)}` : '', fmt: eurAxis, line: false, onAll: showAll(ctx) }),
+    pu.length > 0 && numbers(null, 'Price per kg by purchase', ['Date', 'kg', 'Paid', 'Per kg', 'Before discount', 'Note'], pu.map(p => [M.dayText(p.date), String(+p.kg.toFixed(2)), eur(p.paid), eur(p.perKg), eur(p.listPerKg), p.note]).reverse()));
+  return [title, h('div', { className: 'cols money-cols' }, h('div', { className: 'col' }, stock, against), h('div', { className: 'col' }, lasts, price))];
 }
