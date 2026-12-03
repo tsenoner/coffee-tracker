@@ -53,8 +53,10 @@ function monthStarts(t0, t1, n) {
 }
 const label = t => new Date(t).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-// points: [{ t (ms), y, read, dot?: 1 circle | 2 diamond }]. rest: the line shown while nobody points at the chart.
-export function timeChart(points, { title, fmt, line = true, onAll, rest }) {
+// points: [{ t (ms), y, read, dot?: 1 circle | 2 diamond, tag?: a word beside the mark }]. rest: the line shown
+// while nobody points at the chart. forecast: { t, y }, where the line is expected to end, drawn dashed from the
+// last point.
+export function timeChart(points, { title, fmt, line = true, onAll, rest, forecast }) {
   if (!points.length) return h('div', {}, h('p', {}, 'Nothing in this period. ', onAll && h('button', { type: 'button', className: 'link', onclick: onAll }, 'Show all time')));
   const last = points[points.length - 1], idle = rest ?? last.read;
   const read = h('p', { className: 'readout' }, idle), plot = h('div', { className: 'plot' });
@@ -72,7 +74,7 @@ export function timeChart(points, { title, fmt, line = true, onAll, rest }) {
       tk = ticks(low > -0.03 * top ? 0 : low, top), lo = tk[0], hi = tk[tk.length - 1];
     const dec = [0, 1, 2, 3].find(d => tk.every(v => Math.abs(+v.toFixed(d) - v) < 1e-9)) ?? 3;
     const L = 8 + 7 * Math.max(...tk.map(v => fmt(v, dec).length)), R = 10, T = 10, B = 26;
-    const t0 = points[0].t, t1 = last.t;
+    const t0 = points[0].t, t1 = Math.max(last.t, forecast?.t ?? 0);
     const X = t => t1 === t0 ? (L + W - R) / 2 : L + (t - t0) / (t1 - t0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': title });
     for (const v of tk) svg.append(s('line', { class: v === 0 ? 'zero' : 'g', x1: L, x2: W - R, y1: Y(v), y2: Y(v) }), s('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end' }, fmt(v, dec)));
@@ -84,10 +86,23 @@ export function timeChart(points, { title, fmt, line = true, onAll, rest }) {
       free = left; svg.append(s('text', { x, y: H - 6, 'text-anchor': a }, label(t)));
     }
     if (line && points.length > 1) svg.append(s('path', { class: 'l', d: points.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join('') }));
+    if (forecast) svg.append(s('path', { class: 'f', d: `M${X(last.t).toFixed(1)},${Y(last.y).toFixed(1)}L${X(forecast.t).toFixed(1)},${Y(forecast.y).toFixed(1)}` }),
+      s('circle', { class: 'fe', cx: X(forecast.t), cy: Y(forecast.y), r: 4 }));
+    const tags = [];
     for (const p of points) {
       const x = X(p.t), y = Y(p.y);
       if (p.dot === 2) svg.append(s('path', { class: 'd2', d: `M${x},${y - 7}l7,7l-7,7l-7,-7z` }));
       else if (p.dot || points.length === 1) svg.append(s('circle', { class: 'd1', cx: x, cy: y, r: 5.5 }));
+      if (p.tag) tags.push([p, x, y]);
+    }
+    // A word beside the latest mark of each kind says what the shapes mean: left of a circle, right of a diamond,
+    // the other side where it would leave the plot, and left out where it would sit on another word.
+    const taken = [];
+    for (const [p, x, y] of tags) {
+      const w = 7 * p.tag.length, wantEnd = p.dot !== 2, end = wantEnd ? x - 10 - w >= L : x + 10 + w > W - R;
+      const box = { l: end ? x - 10 - w : x + 10, r: end ? x - 10 : x + 10 + w, y: Math.max(T + 10, y - 8) };
+      if (taken.some(b => b.l < box.r + 4 && box.l < b.r + 4 && Math.abs(b.y - box.y) < 14)) continue;
+      taken.push(box); svg.append(s('text', { class: 'tag', x: end ? box.r : box.l, y: box.y, 'text-anchor': end ? 'end' : 'start' }, p.tag));
     }
     const cross = s('line', { class: 'x', y1: T, y2: H - B, visibility: 'hidden' }), hit = s('rect', { class: 'hit', x: 0, y: 0, width: W, height: H });
     const show = ev => {

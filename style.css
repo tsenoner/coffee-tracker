@@ -111,10 +111,6 @@ main{padding-block:8px var(--foot)}
 .steps dd{margin:0;white-space:nowrap}
 .steps .total{font-weight:600;border-top:2px solid var(--field)}
 dl{margin:0}
-.spend>li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:8px 0}
-.track{grid-column:1/-1;height:10px;border-radius:5px;background:var(--sunk)}
-.track>div{height:100%;min-width:4px;border-radius:5px;background:var(--s1)}
-.spend .total{font-weight:600;border-top:2px solid var(--field)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.875rem}
 caption{text-align:left;padding-bottom:8px;color:var(--ink2)}
@@ -126,15 +122,14 @@ td.wrap{white-space:normal}
 tbody th{font-weight:400}
 tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 .grid-months th:first-child{position:sticky;left:0;background:var(--surface);white-space:nowrap}
-.legend{display:flex;gap:16px;font-size:.875rem;color:var(--ink2)}
-.legend span::before{margin-right:6px}
-.legend .bought::before{content:"●";color:var(--s1)}
-.legend .weighed::before{content:"◆";color:var(--s2)}
 
 
-/* G: light and dark switch */
-.theme{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;background:var(--sunk);font-size:.875rem;font-weight:600}
-.theme svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+/* Light and dark switch: a quiet icon that shows where it leads, a sun in the dark and a moon in the light */
+.theme{display:inline-flex;align-items:center;justify-content:center;width:40px;min-height:40px;padding:0;border-radius:50%;color:var(--ink2)}
+.theme:hover{background:var(--sunk);color:var(--ink)}
+.theme svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.theme .sun,.theme[data-to=light] .moon{display:none}
+.theme[data-to=light] .sun{display:block}
 
 
 .ini{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--sunk);color:var(--ink2);font-size:.8125rem;font-weight:700}
@@ -170,6 +165,9 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 .plot .d1{fill:var(--s1);stroke:var(--surface);stroke-width:2}
 .plot .d2{fill:var(--s2);stroke:var(--surface);stroke-width:2}
 .plot .x{stroke:var(--field)}
+/* Where the line is expected to go: dashed, ending in a ring */
+.plot .f{fill:none;stroke:var(--s1);stroke-width:1.5;stroke-dasharray:5 4}
+.plot .fe{fill:var(--bg);stroke:var(--s1);stroke-width:1.5}
 .plot .hit{fill:transparent}
 
 /* Toast */
@@ -177,27 +175,29 @@ tr.total th,tr.total td{font-weight:600;border-top:2px solid var(--field)}
 .seg-big{display:flex;padding:4px;border-radius:999px;background:var(--sunk)}
 .seg-big button{flex:1;min-height:42px;border-radius:999px;font-weight:600;color:var(--ink2)}
 .seg-big [aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
-.faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-.face{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:4px 0;border-radius:14px}
-.face .ini{width:48px;height:48px;font-size:.875rem;color:var(--ink)}
-.face[aria-pressed=true] .ini{background:var(--fill);color:var(--on-fill);box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--crema)}
-.face .nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;color:var(--ink2)}
-.face[aria-pressed=true] .nm{color:var(--ink);font-weight:700}
-.face.find .ini{background:none;border:1.5px dashed var(--field);color:var(--ink2)}
-.faces[aria-invalid=true] .ini{box-shadow:0 0 0 2px var(--bad)}
-.mag{position:relative;width:14px;height:14px;margin:-3px 0 0 -3px;border:2px solid currentColor;border-radius:50%}
+/* The people, by name: the same pills as the other choices, so a name is never cut to initials. The pills share
+   each line's width, so Others, when it wraps, is one wide search button under the names. */
+.faces{display:flex;flex-wrap:wrap;gap:6px}
+.face{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-height:38px;padding:0 13px;border-radius:999px;background:var(--sunk);font-size:.9375rem;font-weight:600;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.face:hover{color:var(--ink)}
+.face[aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
+.face.find{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
+.faces[aria-invalid=true] .face{box-shadow:inset 0 0 0 2px var(--bad)}
+.mag{position:relative;flex:none;width:12px;height:12px;margin:-3px 9px 0 0;border:2px solid currentColor;border-radius:50%}
 .mag::after{content:"";position:absolute;right:-5px;bottom:-5px;width:2px;height:6px;border-radius:1px;background:currentColor;transform:rotate(-45deg)}
 .finder{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:16px}
 .finder .qb-list{max-height:232px;overflow-y:auto}
 .finder>.sub{padding:8px}
-.big{text-align:center}
 .big>label{font-weight:400;font-size:.875rem;color:var(--ink2)}
-.big-n{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:2px}
+.big-n{display:flex;align-items:baseline;gap:8px;margin-top:2px}
 .big-n>span{font:700 2rem/1 var(--display);font-stretch:125%;color:var(--ink2)}
 .big-sub{min-height:1.45em}
 .rows{border-top:1px solid var(--line)}
 .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line)}
 .row-k{font-weight:400;color:var(--ink2)}
+/* The day and the note, folded into one quiet line until they are needed */
+.row-quiet{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;min-height:40px;font-size:.875rem;color:var(--ink2)}
+.row-quiet .link{min-height:36px;padding:0 2px}
 .row-v{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto;min-width:0}
 .row-v>.u{color:var(--ink2)}
 .row>.error{flex-basis:100%;margin:0;text-align:right}
@@ -249,14 +249,13 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
   .primary{border:1px solid CanvasText}
   nav a{border-color:Canvas}
   nav a[aria-current]{border-top-color:Highlight;border-bottom-color:Highlight}
-  .track>div,.plot .d1,.plot .d2{forced-color-adjust:none;background:CanvasText;fill:CanvasText}
-  .plot .l{stroke:CanvasText}
+  .runway .track>div,.plot .d1,.plot .d2{forced-color-adjust:none;background:CanvasText;fill:CanvasText}
+  .plot .l,.plot .f{stroke:CanvasText}
 }
 .heat{width:auto}
 .heat td{min-width:38px}
 @media(max-width:39.99em){
   .heat{border-spacing:2px}.heat td{min-width:30px}.heat th,.heat td{padding-inline:2px}.heat tbody th{padding-right:6px}.heat thead th{font-size:.8125rem}
-  .theme{padding:0 12px}
 }
 /* Money and Beans on one screen each: compact rows, the period pills beside the chart they change, the fund row in crema */
 .head-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
@@ -265,12 +264,9 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 .money-cols .heat td,.money-cols .heat tbody th{padding-block:3px}
 .money-cols .steps>div{padding:6px 0}
 .money-cols .steps .fund{margin-top:6px;padding:8px 12px;border:0;border-radius:12px;background:var(--crema);color:var(--crema-ink)}
-.money-cols .spend>li{padding:5px 0}
-.money-cols .track{height:8px}
 .quiet-details summary{min-height:32px;padding:4px 0;font-size:.875rem}
 .quiet-details>*+*{margin-top:8px}
 .head-r .pills button{min-height:32px;padding:0 10px}
-.money-cols .legend{margin-top:6px}
 .money-cols .actions .more{min-height:36px}
 
 /* The Ledger: one band says where things stand, each figure with what explains it. Under it the whole book on
@@ -283,6 +279,11 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 .band-fund{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .band-fund b{font:700 2.5rem/1.05 var(--display);font-stretch:120%;white-space:nowrap}
 .band-fund a{color:inherit;font-weight:600;text-decoration:none}
+/* Money and Beans open with one sentence that says where things stand */
+#view>.lead{margin-bottom:24px}
+.lead h2{font:600 1.5rem/1.25 var(--display)}
+.lead .sub{margin-top:4px;font-size:1rem;max-width:70ch}
+.lead .actions{margin-top:2px}
 .owers{display:flex;flex-wrap:wrap;gap:0 6px;margin-top:2px;color:var(--ink2)}
 .owers li:not(:last-child)::after{content:","}
 .owers button{min-height:30px;padding:0 1px;border-radius:6px;color:var(--ink2)}
@@ -292,8 +293,11 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 .band .runway .track{height:10px}
 .band .runway .sub{margin-top:6px}
 .book>*+*{margin-top:16px}
-.find{display:grid;gap:10px}
-.find input{min-height:44px;border-color:transparent;border-radius:12px;background:var(--sunk)}
+/* Search, the Not paid switch and the Kind menu on one line */
+.find{display:flex;align-items:center;gap:8px}
+.find input{flex:1;min-width:0;min-height:44px;border-color:transparent;border-radius:12px;background:var(--sunk)}
+.find .pills{flex:none;flex-wrap:nowrap}
+.find .pills button{min-height:40px;padding:0 14px}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pills button{min-height:34px;padding:0 12px;border-radius:999px;background:var(--sunk);font-size:.875rem;font-weight:600;color:var(--ink2);white-space:nowrap}
 .pills button:hover{color:var(--ink)}
@@ -315,6 +319,10 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 /* The row open in the pane */
 .ledger li.on{background:var(--soft);box-shadow:-10px 0 0 var(--soft),10px 0 0 var(--soft);border-top-color:transparent}
 .ledger li.on+li{border-top-color:transparent}
+/* The row a save just touched: lit, then fading, so the list itself says it worked */
+@keyframes flash{from,55%{background:var(--soft)}to{background:transparent}}
+.ledger li.flash{animation:flash 2.4s ease-out}
+@media(prefers-reduced-motion:reduce){.ledger li.flash{animation-timing-function:step-end}}
 
 #pane{padding:14px 16px 0;border:1px solid var(--line);border-radius:20px;background:var(--surface);scroll-padding-bottom:124px}
 .quick,#entryForm,#entryBody>fieldset{display:flex;flex-direction:column;gap:12px}
@@ -329,18 +337,28 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 .qb-status{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 8px}
 .qb-line{flex:1 1 190px;min-width:0}
 .qb-line.bad{color:var(--bad);font-weight:600}
+.qb-line.done{color:var(--ink)}
+.qb-undo{flex:none;display:inline-flex;align-items:center;min-height:32px;padding:0 4px;font-size:.875rem}
 .qb-settle{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:.875rem;font-weight:600}
 .qb-settle[aria-pressed=true]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
 .seg-big>*{flex:1 1 0;min-width:0}
 .seg-big button{white-space:nowrap}
-.qb-menuwrap{position:relative;display:flex}
-.qb-menuwrap>button{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.qb-menu{position:absolute;z-index:6;top:calc(100% + 8px);right:-4px;width:200px;padding:6px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 16px 40px rgb(20 12 8/.22)}
+/* Under the switch for the two everyday kinds, a quiet way to the rarer ones; a rare kind in use shows by name */
+.kinds{display:flex;flex-direction:column;gap:2px}
+.qb-menuwrap{position:relative;align-self:flex-start}
+.qb-menuwrap>.link{min-height:30px;padding:0 4px;font-size:.875rem}
+.qb-menuwrap>.opt{margin-top:6px}
+.menuwrap{position:relative;display:inline-flex}
+.menuwrap .qb-menu{left:auto;right:0}
+.pills .qb-menu button{min-height:42px;padding:0 12px;border-radius:10px;background:none;font-size:1rem;color:var(--ink)}
+.pills .qb-menu button:hover{background:var(--sunk)}
+.pills .qb-menu button[aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
+.drop::after{content:"";display:inline-block;width:6px;height:6px;margin:-4px 2px 0 8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);vertical-align:middle}
+.qb-menu{position:absolute;z-index:6;top:calc(100% + 8px);left:0;width:200px;padding:6px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 16px 40px rgb(20 12 8/.22)}
 .qb-menu button{display:block;width:100%;min-height:42px;padding:0 12px;border-radius:10px;text-align:left;font-weight:600;color:var(--ink)}
 .qb-menu button:hover{background:var(--sunk)}
 .qb-menu button[aria-pressed=true]{background:var(--fill);color:var(--on-fill)}
-#pane .face{gap:3px;padding:2px 0}
-#pane .face .ini{width:42px;height:42px}
+#pane .face{min-height:36px;padding:0 12px;font-size:.875rem}
 #pane .seg-big button{min-height:40px;padding-inline:6px}
 #pane .big>label{font-size:.8125rem}
 #pane .big-sub{font-size:.8125rem}
@@ -403,10 +421,10 @@ html:has(#toast:not([hidden])) main{padding-bottom:calc(var(--foot) + var(--toas
 }
 @media(prefers-reduced-motion:no-preference){@media(max-width:56.24em){#pane[data-open]{animation:in .12s ease-out}}@keyframes in{from{opacity:0}}}
 @media(max-width:39.99em){
-  .band{gap:14px}
-  .band-fund{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 12px}
-  .band-fund .sub{flex-basis:100%}
-  /* The pills stay on one line and scroll sideways */
-  .find .pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
-  .find .pills button{flex:none}
+  /* On a phone the band is short, so the entries start high: fund and beans side by side, who has not paid under them */
+  .band{grid-template-columns:auto minmax(0,1fr);gap:12px 28px;padding-bottom:12px}
+  .band>:nth-child(2){grid-column:1/-1;grid-row:2}
+  .band-fund b{font-size:2rem}
+  .band .runway .track,.band .runway .ticks{display:none}
+  .band .runway,.band .runway .sub{margin-top:2px}
 }

@@ -223,6 +223,13 @@ export function monthsText(ms) {
   if (ms.every((m, i) => !i || m === nextMonth(ms[i - 1]))) return `${y(a) === y(z) ? monthName(a, 'long') : monthText(a)} to ${monthText(z)}`;
   return ms.map((m, i) => monthName(m, 'short') + (ms[i + 1] && y(ms[i + 1]) === y(m) ? '' : ' ' + y(m))).join(', ');
 }
+// The same for a ledger row, where space is tight: short names, and no year when it is this one.
+export function monthsBrief(ms, year) {
+  const y = m => m.slice(0, 4), one = m => monthName(m, 'short') + (y(m) === year ? '' : ' ' + y(m)), a = ms[0], z = ms[ms.length - 1];
+  if (a === z) return one(a);
+  if (ms.every((m, i) => !i || m === nextMonth(ms[i - 1]))) return `${one(a)} to ${one(z)}`;
+  return ms.map((m, i) => ms[i + 1] && y(ms[i + 1]) === y(m) ? monthName(m, 'short') : one(m)).join(', ');
+}
 
 // The letters in a person's circle: first and last initial, or the start of a one-word name ("Ga" for Gagneurlab).
 export function initials(name) {
@@ -238,6 +245,13 @@ export function shortNames(names) {
   for (const n of names) count[label[n]] = (count[label[n]] || 0) + 1;
   for (const n of names) if (count[label[n]] > 1 && label[n] !== n) label[n] = n;
   return label;
+}
+
+// Labels for the people buttons: the first name, or the full name where two people share a first name.
+export function chipNames(names) {
+  const first = n => foldName(n).split(' ')[0], count = {};
+  for (const n of names) count[first(n)] = (count[first(n)] || 0) + 1;
+  return Object.fromEntries(names.map(n => [n, count[first(n)] > 1 ? n : n.trim().split(/\s+/)[0]]));
 }
 
 // Names compared the way people type them: no case, accents, apostrophes or hyphens.

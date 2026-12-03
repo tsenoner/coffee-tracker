@@ -152,18 +152,18 @@ export function entryDialog(ctx) {
     fill();
     return h('div', { className: 'finder' }, find, list, none, add);
   }
-  // Who: five faces, the chosen one always among them, and Others to search everyone.
+  // Who: five people by name, the chosen one always among them, and Others to search everyone.
   function who() {
     const v = d.v, five = d.order.slice(0, 5);
     if (v.payer && !five.includes(v.payer)) five.splice(4, 1, v.payer);
     const pick = p => { v.payer = p; v.finding = false; v.find = ''; touch('payer'); render(); };
+    const names = M.chipNames(five.filter(p => p !== '+'));
     const face = p => {
       const name = p === '+' ? v.newpayer.trim() || 'New person' : p;
-      return h('button', { type: 'button', className: 'face', id: 'o_payer_' + (p === '+' ? 'new' : five.indexOf(p)), 'aria-pressed': String(v.payer === p), title: name, onclick: () => pick(p) },
-        h('span', { className: 'ini', 'aria-hidden': 'true' }, p === '+' ? (v.newpayer.trim() ? M.initials(v.newpayer) : '+') : M.initials(p)), h('span', { className: 'nm' }, name.split(' ')[0]));
+      return h('button', { type: 'button', className: 'face', id: 'o_payer_' + (p === '+' ? 'new' : five.indexOf(p)), 'aria-pressed': String(v.payer === p), title: name, onclick: () => pick(p) }, names[p] || name);
     };
     const others = h('button', { type: 'button', className: 'face find', id: 'o_payer_find', 'aria-expanded': String(v.finding), onclick: () => { v.finding = !v.finding; v.find = ''; render(); if (v.finding) $('f_find')?.focus(); } },
-      h('span', { className: 'ini', 'aria-hidden': 'true' }, h('span', { className: 'mag' })), h('span', { className: 'nm' }, v.finding ? 'Close' : 'Others'));
+      h('span', { className: 'mag', 'aria-hidden': 'true' }), v.finding ? 'Close' : 'Others');
     return h('div', {},
       h('div', { className: 'faces', role: 'group', 'aria-label': v.job === 'tally' ? 'Who drank' : 'Who paid', ...bad('payer') }, five.map(face), others),
       v.finding && finder('payer'), err('payer'),

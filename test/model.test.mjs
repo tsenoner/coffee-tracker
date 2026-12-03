@@ -151,3 +151,16 @@ test('frequentPayers ranks by cups entries in the last 12 months, then latest, t
   assert.deepEqual(M.frequentPayers(d, '2026-12-03', 5), ['Twice', 'Late', 'Tie A', 'Tie B', 'Early']);
   assert.deepEqual(M.frequentPayers(d, '2026-12-03', 9), ['Twice', 'Late', 'Tie A', 'Tie B', 'Early', 'Old', 'Never']);
 });
+test('monthsBrief says months the short way and leaves out the current year', () => {
+  assert.equal(M.monthsBrief(['2026-10'], '2026'), 'Oct');
+  assert.equal(M.monthsBrief(['2025-10'], '2026'), 'Oct 2025');
+  assert.equal(M.monthsBrief(['2026-06', '2026-07', '2026-08', '2026-09'], '2026'), 'Jun to Sept');
+  assert.equal(M.monthsBrief(['2025-12', '2026-01'], '2026'), 'Dec 2025 to Jan');
+  assert.equal(M.monthsBrief(['2026-03', '2026-05'], '2026'), 'Mar, May');
+  assert.equal(M.monthsBrief(['2025-03', '2025-05'], '2026'), 'Mar, May 2025');
+});
+test('chipNames gives first names, and full names where first names clash', () => {
+  assert.deepEqual(M.chipNames(['Michael Heinzinger', 'Jan Leusch', 'Gagneurlab', 'Michael Bernhofer', 'jan smith']),
+    { 'Michael Heinzinger': 'Michael Heinzinger', 'Jan Leusch': 'Jan Leusch', Gagneurlab: 'Gagneurlab', 'Michael Bernhofer': 'Michael Bernhofer', 'jan smith': 'jan smith' });
+  assert.deepEqual(M.chipNames(['Maurice Brenner', 'Julius Schlensok', 'Özil  von Ünal']), { 'Maurice Brenner': 'Maurice', 'Julius Schlensok': 'Julius', 'Özil  von Ünal': 'Özil' });
+});

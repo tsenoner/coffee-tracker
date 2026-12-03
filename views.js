@@ -34,7 +34,7 @@ const cupsLeft = (data, stock) => `About ${Math.max(0, Math.round(stock * 1000 /
 
 // How far back the charts on Money and Beans look.
 function period(ctx) {
-  return h('div', { className: 'pills', role: 'group', 'aria-label': 'Period' }, [['12', '12 months'], ['24', '24 months'], ['all', 'All time']].map(([v, t]) =>
+  return h('div', { className: 'pills', role: 'group', 'aria-label': 'Period' }, [['12', '12 months'], ['all', 'All time']].map(([v, t]) =>
     h('button', { type: 'button', id: 'period_' + v, 'aria-pressed': String(v === ctx.state.range), onclick: () => { ctx.state.range = v; ctx.render(); } }, t)));
 }
 function from(ctx) {
@@ -64,34 +64,37 @@ function runwayStrip(data, today, s, sub) {
     h('p', { className: 'sub' }, sub || `${kg(s.stock)} at this year’s pace: ${r.usedKg.toFixed(1)} kg used in the last 12 months, about ${r.perMonth.toFixed(1)} kg a month.`));
 }
 const who = e => e.type === 'cups' || (e.type === 'income' && e.payer) ? e.payer : e.type === 'expense' ? e.category : e.type === 'purchase' ? 'Beans bought' : M.NAMES[e.type];
-// The quieter second line of a ledger row. The day is the group's heading, so it is not repeated here.
-function what(e) {
-  const first = e.type === 'cups' ? `${e.estimate ? `≈ ${Math.round(M.cupsOf(e))} cups` : cupsText(M.cupsOf(e))} for ${M.monthsText(e.months)}${e.estimate ? ', estimated' : ''}${e.paid_on ? '' : ', not paid yet'}`
-    : e.type === 'purchase' ? `${+e.kg.toFixed(2)} kg${e.discount ? `, ${eur(e.discount)} discount` : ''}`
-      : e.type === 'weigh' ? 'Beans left' : e.type === 'adjust' ? (e.kg < 0 ? 'Used' : 'Added back') : e.type === 'income' && e.payer ? 'Other income' : '';
-  return [first, e.note].filter(Boolean).join(', ');
+// The quieter text of a ledger row, in a few words. The day is the group's heading, so it is not repeated. A note
+// says what a cost or a weigh-in was, so it shows there; for cups it waits in the pane, unless a search is on.
+// Cups not paid yet are marked by their Mark paid button, so the words are only in the full text.
+function what(e, year, withNote) {
+  const first = e.type === 'cups' ? `${e.estimate ? `≈ ${Math.round(M.cupsOf(e))} cups` : cupsText(M.cupsOf(e))}, ${M.monthsBrief(e.months, year)}${e.paid_on || !withNote ? '' : ', not paid'}`
+    : e.type === 'purchase' ? `${+e.kg.toFixed(2)} kg` : e.type === 'adjust' ? (e.kg < 0 ? 'Used' : 'Added back') : e.type === 'income' && e.payer ? 'Other income' : '';
+  return [first, (withNote || e.type !== 'cups') && e.note].filter(Boolean).join(', ');
 }
-// One row shape for the whole ledger: who or what on the left with a quieter line under it, one value on the right.
+// One row shape for the whole ledger: who or what, a few quieter words, one value on the right.
 function row(ctx, e) {
-  const on = ctx.editingId() === e.id;
-  return h('li', { className: on ? 'on' : '' }, h('a', { href: '#/edit/' + e.id, 'aria-current': on ? 'true' : null }, h('span', { className: 't' }, who(e)), h('span', { className: 'a' }, amount(e)), h('span', { className: 'd', title: what(e) }, what(e))),
+  const on = ctx.editingId() === e.id, year = ctx.today().slice(0, 4), cls = [on && 'on', ctx.state.flash?.has(e.id) && 'flash'].filter(Boolean).join(' ');
+  return h('li', { className: cls }, h('a', { href: '#/edit/' + e.id, 'aria-current': on ? 'true' : null }, h('span', { className: 't' }, who(e)), h('span', { className: 'a' }, amount(e)),
+    h('span', { className: 'd', title: what(e, year, true) }, what(e, year, !!ctx.state.query.trim()))),
     isOwed(e) && h('button', { type: 'button', className: 'quiet', 'data-pay': e.id, 'aria-label': `Mark paid: ${e.payer}, ${M.monthsText(e.months)}, ${eur(e.amount)}`, onclick: () => ctx.markPaid(e) }, 'Mark paid'));
 }
 const rows = (ctx, es) => h('ul', { className: 'ledger' }, es.map(e => row(ctx, e)));
 const whole = v => (v < -0.5 ? '−' : '') + '€' + Math.round(Math.abs(v)).toLocaleString('en-GB');
 
-// The Ledger: where things stand in one band, each figure with what explains it, then the whole book.
+// The Ledger: where things stand in one band (the fund, what is not paid and by whom, how long the beans last),
+// then the whole book. Clicking the unpaid figure shows those entries; clicking a name starts their payment.
 // The entry pane beside the book lives outside the view (see app.js), so it keeps its place when this redraws.
 export function overview(ctx) {
   const { data } = ctx.state, today = ctx.today(), s = M.summary(data, today), r = M.runway(data, today);
   const owers = M.owedByPayer(data), first = p => p.split(' ')[0], label = p => owers.filter(([x]) => first(x) === first(p)).length > 1 ? p : first(p), shown = owers.slice(0, 6);
   const band = h('section', { className: 'band', 'aria-label': 'Where things stand' },
     h('div', { className: 'band-fund' }, h('b', { title: eur(s.position) }, whole(s.position)),
-      h('a', { href: '#/money' }, `Coffee fund, ${s.position < 0 ? 'behind' : 'ahead'}`), h('span', { className: 'sub' }, `Cash ${eur(s.cash)}`)),
-    h('div', {}, h('h2', { id: 'owedH', tabIndex: -1 }, owers.length ? `${eur(s.owed)} owed` : 'Nobody owes anything'),
+      h('a', { href: '#/money' }, 'Coffee fund')),
+    h('div', {}, h('h2', { id: 'owedH', tabIndex: -1 }, owers.length ? h('a', { href: '#/?show=owed', title: 'Show what is not paid' }, `${eur(s.owed)} not paid`) : 'Nobody owes anything'),
       owers.length > 0 && h('ul', { className: 'owers' }, shown.map(([p, c]) => h('li', {}, h('button', { type: 'button', title: `Settle up with ${p}`, 'aria-label': `Settle up with ${p}, ${eur(c / 100)}`, onclick: () => settleFrom(ctx, p, c) }, label(p), ' ', (c / 100).toFixed(2)))),
         owers.length > shown.length && h('li', {}, h('a', { href: '#/?show=owed' }, `and ${owers.length - shown.length} more`)))),
-    h('div', {}, h('h2', {}, h('a', { href: '#/beans' }, r.until && s.stock > 0 ? `Beans until ${about(r.until, today)}` : 'Beans')),
+    h('div', { className: 'band-beans' }, h('h2', {}, h('a', { href: '#/beans' }, r.until && s.stock > 0 ? `Beans until ${about(r.until, today)}` : 'Beans')),
       runwayStrip(data, today, s, s.stock > 0 && r.until ? `${s.stock.toFixed(1)} kg, about ${Math.max(0, Math.round(s.stock * 1000 / data.settings.dose))} cups` : null)));
   return [h('h1', { id: 'h1', tabIndex: -1, className: 'sr' }, 'Ledger'), band, book(ctx)];
 }
@@ -100,14 +103,19 @@ const FILTERS = { all: 'All', owed: 'Not paid', cups: 'Cups', purchase: 'Beans',
 const keep = (f, e) => f === 'all' || (f === 'owed' ? isOwed(e) : f === 'spending' ? ['purchase', 'expense'].includes(e.type) : e.type === f);
 export const isFilter = f => Object.hasOwn(FILTERS, f);
 const FIRST = 30;
+const CLOSE = 0.3; // kg
+
+// The kinds in the Kind menu. The other filters ("owed", "spending") come from links and the Not paid switch.
+const KINDS = { all: 'All kinds', cups: 'Cups', purchase: 'Beans', expense: 'Costs', income: 'Income', weigh: 'Weigh-ins', adjust: 'Known use' };
 
 // Every entry, newest day first. Cups not paid yet sit at the end of the month they were drunk, with a Mark paid
-// button; the band above names who owes. Search and the pills narrow the list.
+// button; the band above names who owes. Search, the Not paid switch and the Kind menu narrow the list.
 function book(ctx) {
   const { state } = ctx, out = h('div', { className: 'days' }), pills = h('div', { className: 'pills', role: 'group', 'aria-label': 'Show' }), count = h('p', { className: 'sub', role: 'status' });
   if (!state.data.entries.length) return h('section', { className: 'book' }, nothing('No entries yet. Add the first payment or tally.'));
   const year = ctx.today().slice(0, 4), dayHead = d => `${+d.slice(8)} ${d.slice(0, 4) === year ? M.monthText(d.slice(0, 7)).replace(/ \d+$/, '') : M.monthText(d.slice(0, 7))}`;
-  let timer;
+  let timer, menu = false, drawing = false;
+  const at = id => document.getElementById(id)?.focus();
   const draw = wait => {
     const narrowed = state.filter !== 'all' || !!state.query.trim();
     const es = newest(state.data).filter(e => keep(state.filter, e) && M.matches(e, state.query));
@@ -118,12 +126,21 @@ function book(ctx) {
     for (const e of es) { const k = M.entryDate(e); if (days.has(k)) whole.set(k, [...(whole.get(k) || []), e]); }
     const totals = (a, words) => [[sum(a, receivedFor), words[0]], [sum(a, spentOn), words[1]]].filter(([v]) => v > 0);
     const owing = a => sum(a.filter(isOwed), e => e.amount), owes = owing(es);
-    const text = !narrowed ? '' : [es.length === 1 ? '1 entry' : es.length + ' entries', ...(state.filter === 'cups' ? [cupsText(sum(es, M.cupsOf))] : []), ...totals(es, ['received', 'spent']).map(([v, w]) => `${eur(v)} ${w}`), ...(owes ? [eur(owes) + ' owed'] : [])].join(', ');
+    const text = !narrowed ? '' : [es.length === 1 ? '1 entry' : es.length + ' entries', ...(state.filter === 'cups' ? [cupsText(sum(es, M.cupsOf))] : []), ...totals(es, ['received', 'spent']).map(([v, w]) => `${eur(v)} ${w}`), ...(owes ? [eur(owes) + ' not paid'] : [])].join(', ');
     clearTimeout(timer); timer = setTimeout(() => { count.textContent = text; count.hidden = !text; }, wait ? 400 : 0);
-    pills.replaceChildren(...Object.entries(FILTERS).filter(([v]) => v !== 'spending' || state.filter === v).map(([v, t]) => h('button', { type: 'button', id: 'show_' + v, 'aria-pressed': String(state.filter === v),
-      onclick: () => { ctx.setFilter(v); draw(); document.getElementById('show_' + v)?.focus(); } }, t)));
+    const kind = !['all', 'owed'].includes(state.filter), set = (v, back) => { menu = false; ctx.setFilter(v); draw(); at(back); };
+    drawing = true;
+    pills.replaceChildren(
+      h('button', { type: 'button', id: 'show_owed', 'aria-pressed': String(state.filter === 'owed'), onclick: () => set(state.filter === 'owed' ? 'all' : 'owed', 'show_owed') }, 'Not paid'),
+      h('span', { className: 'menuwrap', onfocusout: ev => { if (menu && !drawing && !ev.currentTarget.contains(ev.relatedTarget)) { menu = false; draw(); } },
+        onkeydown: ev => { if (ev.key === 'Escape' && menu) { menu = false; draw(); at('show_kind'); } } },
+        h('button', { type: 'button', id: 'show_kind', className: 'drop', 'aria-pressed': String(kind), 'aria-expanded': String(menu), 'aria-haspopup': 'true',
+          onclick: () => { menu = !menu; draw(); if (menu) pills.querySelector('.qb-menu [aria-pressed=true], .qb-menu button')?.focus(); else at('show_kind'); } }, kind ? FILTERS[state.filter] : 'Kind'),
+        menu && h('div', { className: 'qb-menu', role: 'group', 'aria-label': 'Kind of entry' }, Object.entries(KINDS).map(([v, t]) =>
+          h('button', { type: 'button', 'aria-pressed': String(v === 'all' ? !kind : state.filter === v), onclick: () => set(v, 'show_kind') }, t)))));
+    drawing = false;
     const day = (title, right, list) => h('section', { className: 'day' }, h('div', { className: 'head' }, h('h2', {}, title), h('span', { className: 'sub' }, right)), rows(ctx, list));
-    out.replaceChildren(...[...days].map(([d, a]) => day(dayHead(d), [...totals(whole.get(d), ['in', 'out']).map(([v, w]) => `${w} ${eur(v)}`), ...(owing(whole.get(d)) ? [`owed ${eur(owing(whole.get(d)))}`] : [])].join(', '), a)),
+    out.replaceChildren(...[...days].map(([d, a]) => day(dayHead(d), [...totals(whole.get(d), ['in', 'out']).map(([v, w]) => `${w} ${eur(v)}`), ...(owing(whole.get(d)) ? [`not paid ${eur(owing(whole.get(d)))}`] : [])].join(', '), a)),
       ...(!open && es.length > 3 ? [h('button', { type: 'button', className: 'link', id: 'older', onclick: () => { const from = out.querySelectorAll('.ledger>li:not([hidden])').length; state.more = true; draw(); out.querySelectorAll('.ledger a')[from]?.focus({ preventScroll: true }); } }, `Show all ${state.data.entries.length} entries`)] : []),
       ...(es.length ? [] : [h('div', { className: 'empty' }, h('p', {}, 'No entries match.'), h('button', { type: 'button', className: 'link', onclick: () => { state.query = q.value = ''; ctx.setFilter('all'); draw(); q.focus(); } }, 'Clear search and filter'))]));
     if (out.isConnected) trim(); else queueMicrotask(trim);
@@ -134,26 +151,28 @@ function book(ctx) {
     // Down to the foot of the window, or of the entry pane beside the list where that reaches further.
     const rows = [...out.querySelectorAll('.ledger>li')], pane = document.getElementById('pane').getBoundingClientRect();
     const limit = Math.max(innerHeight - 170, pane.height ? pane.bottom + scrollY - 56 : 0);
-    const keep = Math.max(rows.filter(li => li.getBoundingClientRect().bottom + scrollY <= limit).length, Math.min(3, rows.length));
+    // A row that was just saved is never left behind "Show all".
+    const keep = Math.max(rows.filter(li => li.getBoundingClientRect().bottom + scrollY <= limit).length, Math.min(3, rows.length), rows.findLastIndex(li => li.classList.contains('flash')) + 1);
     rows.forEach((li, i) => { li.hidden = i >= keep; });
     for (const d of out.querySelectorAll('.day')) d.hidden = !d.querySelector('li:not([hidden])');
     const more = document.getElementById('older');
     if (more) more.hidden = keep === state.data.entries.length;
   }
-  const q = h('input', { id: 'q', type: 'search', autocomplete: 'off', placeholder: 'Search payer, note, amount or month', 'aria-label': 'Search the ledger', value: state.query, oninput: () => { state.query = q.value; draw(true); } });
+  const q = h('input', { id: 'q', type: 'search', autocomplete: 'off', placeholder: 'Search', title: 'Search names, notes, amounts and months', 'aria-label': 'Search the ledger', value: state.query, oninput: () => { state.query = q.value; draw(true); } });
   draw();
   return h('section', { className: 'book', 'aria-label': 'All entries' }, h('div', { className: 'find' }, q, pills), count, out);
 }
 
-// Money on one screen: the result over time and who drank it on the left, how it adds up and what was spent on
-// the right. Sections without boxes, like the Ledger, so columns of different heights leave no ragged gaps.
+// Money on one screen. It opens with one sentence on where the fund stands and what it is made of; then the
+// result over time and who drank it on the left, and how it all adds up on the right. Sections without boxes.
 export function money(ctx) {
   const { data } = ctx.state, f = from(ctx), title = h('h1', { id: 'h1', tabIndex: -1, className: 'sr' }, 'Money');
   if (!data.entries.length) return [title, nothing('Nothing recorded yet.')];
   const s = M.summary(data, ctx.today()), res = M.resultSeries(data).filter(x => x.month >= f);
   const step = (k, v, cls) => h('div', { className: cls || '' }, h('dt', {}, k), h('dd', {}, eur(v)));
-  const spent = [['Beans', s.spentBeans], ...Object.entries(s.cat)].sort((a, b) => b[1] - a[1]), max = Math.max(...spent.map(x => x[1]), 0.01);
-  const bar = v => { const d = h('div'); d.style.width = (v / max * 100).toFixed(1) + '%'; return h('div', { className: 'track', 'aria-hidden': 'true' }, v > 0 && d); };
+  const spent = [['Beans', s.spentBeans], ...Object.entries(s.cat)].filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const lead = h('section', { className: 'lead' }, h('h2', {}, `The coffee fund is ${eur(Math.abs(s.position))} ${s.position < 0 ? 'behind' : 'ahead'}`),
+    h('p', { className: 'sub' }, `Cash of ${eur(s.cash)}, plus ${eur(s.owed)} not paid yet, plus beans left worth ${eur(s.stock * s.avg)}.`));
   const right = (...a) => h('span', { className: 'sub' }, ...a), big = (v, after) => [h('b', {}, v), ' ', after];
   const running = h('section', { className: 'stack' },
     h('div', { className: 'head' }, h('h2', {}, 'Running result'), h('div', { className: 'head-r' }, res.length > 0 && right(...big(eur(res.at(-1).total), 'now')), period(ctx))),
@@ -165,11 +184,9 @@ export function money(ctx) {
   const adds = h('section', { className: 'stack', id: 'adds' }, h('div', { className: 'head' }, h('h2', {}, 'How that adds up'), right('All time')),
     h('dl', { className: 'steps' }, step('Cups, including unpaid', s.cupMoney), step('Beans in those cups', -s.beanCost), Object.entries(s.cat).map(([k, v]) => step(k, -v)), step('Earned on recorded cups', s.beforeOwn, 'total'),
       step('Unrecorded coffee and known use', s.unrecordedCost), step('Other income', s.income), step('Coffee fund now', s.position, 'total fund')),
-    h('p', { className: 'sub' }, 'The coffee fund is cash, plus money owed, plus beans left at cost.'));
-  const spending = h('section', { className: 'stack' }, h('div', { className: 'head' }, h('h2', {}, 'Spending'), right(...big(eur(s.spentBeans + s.expenses), 'all time'))),
-    h('ul', { className: 'spend' }, spent.map(([k, v]) => h('li', {}, h('span', {}, k), h('span', {}, eur(v)), bar(v)))),
+    spent.length > 0 && h('p', { className: 'sub' }, `Spent so far: ${spent.map(([k, v]) => `${eur(v)} on ${k === 'Other' ? 'other things' : k.toLowerCase()}`).join(', ')}.`),
     h('div', { className: 'actions' }, h('a', { className: 'more', href: '#/?show=spending' }, 'See all spending'), h('a', { className: 'more', href: '#/add/expense' }, 'Add a cost')));
-  return [title, h('div', { className: 'cols money-cols' }, h('div', { className: 'col' }, running, cupsGrid(ctx, f)), h('div', { className: 'col' }, adds, spending))];
+  return [title, lead, h('div', { className: 'cols money-cols' }, h('div', { className: 'col' }, running, cupsGrid(ctx, f)), h('div', { className: 'col' }, adds))];
 }
 // Cups per person over the last six months of the period, darker for more. Estimated cups, such as a lump sum for
 // coffee nobody wrote down, are one dashed span over their months with their total, not made-up monthly numbers.
@@ -188,24 +205,36 @@ function cupsGrid(ctx, f) {
         h('tbody', {}, people.map(p => h('tr', {}, h('th', { scope: 'row' }, p), cells(p))))))
       : h('p', {}, 'Nothing in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')));
 }
-// Beans on one screen, laid out like Money: the stock over time and how it compares with the weigh-ins on the
-// left, how long the beans last and what they cost on the right. Sections without boxes.
+// Beans on one screen, laid out like Money. It opens with one sentence on how long the beans last. On the left the
+// stock over time, continued as a dashed line to the day it runs out at this year's pace; on the right how the
+// weigh-ins compare with recorded use, and what the beans cost. Sections without boxes.
 export function beans(ctx) {
   const { data } = ctx.state, f = from(ctx), today = ctx.today(), title = h('h1', { id: 'h1', tabIndex: -1, className: 'sr' }, 'Beans');
   const s = M.summary(data, today), st = M.stockSeries(data, today), add = (t, kind) => h('a', { className: 'more', href: '#/add/' + kind }, t);
   if (!st.points.length) return [title, h('div', { className: 'empty' }, h('p', {}, 'Nothing recorded yet.'), add('Add beans bought', 'purchase'))];
-  const inR = d => d.slice(0, 7) >= f, pts = st.points.filter(p => p.date <= today && inR(p.date)), gaps = st.gaps.filter(g => inR(g.to)).reverse(), pu = M.purchases(data).filter(p => inR(p.date));
+  const inR = d => d.slice(0, 7) >= f, pts = st.points.filter(p => p.date <= today && inR(p.date)), gaps = st.gaps.filter(g => inR(g.to)).reverse();
   const cups = x => Math.round(x * 1000 / data.settings.dose), weighs = data.entries.filter(e => e.type === 'weigh').length, g = gaps[0];
   const span = g => { const t = d => M.dayText(d).replace(' ', ' '); return `${g.from.slice(0, 4) === g.to.slice(0, 4) ? t(g.from).slice(0, -5) : t(g.from)} – ${t(g.to)}`; };
-  const verdict = g && `Between ${M.dayText(g.from)} and ${M.dayText(g.to)}, ` + (Math.abs(g.unrecorded) < 0.05 ? 'use matches what was recorded.' : g.unrecorded > 0
+  // Scales and half-empty bags are not exact: up to CLOSE kg either way counts as matching.
+  const verdict = g && `Between ${M.dayText(g.from)} and ${M.dayText(g.to)}, ` + (Math.abs(g.unrecorded) < CLOSE ? 'use matches what was recorded.' : g.unrecorded > 0
     ? `${kg(g.unrecorded)} more was used than recorded, about ${cups(g.unrecorded)} cups.` : `${kg(-g.unrecorded)} less was used than recorded. Check the weigh-ins.`);
-  const priceRead = p => `${M.dayText(p.date)}: ${eur(p.perKg)} per kg${p.listPerKg > p.perKg + .005 ? ` (${eur(p.listPerKg)} before discount)` : ''}, ${+p.kg.toFixed(2)} kg for ${eur(p.paid)}${p.note ? ', ' + p.note : ''}`;
-  const rw = M.runway(data, today), right = (...a) => h('span', { className: 'sub' }, ...a);
+  const rw = M.runway(data, today), all = M.purchases(data), lastP = all.at(-1), before = all.slice(-3, -1).reverse();
+  const lead = h('section', { className: 'lead' },
+    h('h2', {}, s.stock <= 0 ? 'No beans left in the estimate' : rw.until ? `Beans last until about ${about(rw.until, today)}` : `${kg(s.stock)} of beans in stock`),
+    h('p', { className: 'sub' }, (s.stock < 0 ? 'Below zero: a purchase or weigh-in is missing. '
+      : [`${kg(s.stock)} now, ${cupsLeft(data, s.stock).toLowerCase()}`, rw.until && s.stock > 0 && `at this year’s pace of ${rw.perMonth.toFixed(1)} kg a month`].filter(Boolean).join(', ') + '. ')
+      + (s.lastWeigh ? `Weighed ${M.dayText(s.lastWeigh.date)}.` : 'Never weighed.')),
+    h('div', { className: 'actions' }, add('Add a weigh-in', 'weigh'), add('Add beans bought', 'purchase')));
+  // The forecast is drawn only from today's point, and only when the end is near enough to read on the chart.
+  const lastB = pts.findLast(p => p.bought), lastW = pts.findLast(p => p.weighed), now = pts.at(-1);
+  const fc = rw.until && s.stock > 0 && now?.date === today && ms(rw.until) - ms(today) < 550 * 864e5 ? { t: ms(rw.until), y: 0 } : null;
   const stock = h('section', { className: 'stack tall' },
-    h('div', { className: 'head' }, h('h2', {}, 'Beans in stock'), h('div', { className: 'head-r' }, right(h('b', {}, kg(s.stock)), ' now'), period(ctx))),
-    timeChart(pts.map(p => ({ t: ms(p.date), y: p.kg, dot: p.weighed ? 2 : p.bought ? 1 : 0, read: `${M.dayText(p.date)}: ${kg(p.kg)}${p.bought ? `, bought ${+p.bought.toFixed(2)} kg` : ''}${p.weighed ? ', weighed' : ''}` })),
-      { title: pts.length ? `Beans in stock, ${M.dayText(pts[0].date)} to ${M.dayText(pts.at(-1).date)}, now ${kg(pts.at(-1).kg)}` : '', fmt: (v, d) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + ' kg', onAll: showAll(ctx) }),
-    h('div', { className: 'legend' }, pts.some(p => p.bought) && h('span', { className: 'bought' }, 'bought'), pts.some(p => p.weighed) && h('span', { className: 'weighed' }, 'weighed')),
+    h('div', { className: 'head' }, h('h2', {}, 'Beans in stock'), period(ctx)),
+    timeChart(pts.map(p => ({ t: ms(p.date), y: p.kg, dot: p.weighed ? 2 : p.bought ? 1 : 0, tag: [p === lastB && 'bought', p === lastW && 'weighed'].filter(Boolean).join(', '),
+      read: `${M.dayText(p.date)}: ${kg(p.kg)}${p.bought ? `, bought ${+p.bought.toFixed(2)} kg` : ''}${p.weighed ? ', weighed' : ''}` })),
+      { title: pts.length ? `Beans in stock, ${M.dayText(pts[0].date)} to ${M.dayText(now.date)}, now ${kg(now.kg)}${fc ? `, predicted to run out about ${about(rw.until, today)}` : ''}` : '',
+        fmt: (v, d) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + ' kg', onAll: showAll(ctx), forecast: fc,
+        rest: now && fc ? `${M.dayText(now.date)}: ${kg(now.kg)}. Dashed: empty about ${about(rw.until, today)} at this year’s pace.` : undefined }),
     pts.length > 0 && numbers('An estimate, counted by the month drunk. Below zero means something was recorded late or miscounted.',
       'Beans in stock', ['Date', 'kg'], pts.filter((p, i) => p.weighed || p.bought || p.date.endsWith('-01') || i === pts.length - 1).map(p => [M.dayText(p.date) + (p.weighed ? ', weighed' : p.bought ? ', bought' : ''), p.kg.toFixed(2)]).reverse()));
   const against = h('section', { className: 'stack' }, h('h2', {}, 'Weigh-ins against recorded use'),
@@ -213,11 +242,11 @@ export function beans(ctx) {
       h('p', { className: 'sub' }, 'Not recorded means your own cups, cups not written down, and spills, together.')]
       : weighs < 2 ? h('p', { className: 'sub' }, 'Two weigh-ins are needed to compare them with recorded use.')
         : h('p', {}, 'No pair of weigh-ins in this period. ', h('button', { type: 'button', className: 'link', onclick: showAll(ctx) }, 'Show all time')));
-  const lasts = h('section', { className: 'stack' }, h('h2', {}, rw.until && s.stock > 0 ? `Predicted to last until ${about(rw.until, today)}` : 'How long they last'), runwayStrip(data, today, s),
-    h('p', { className: 'sub' }, s.stock < 0 ? 'Below zero: a purchase or weigh-in is missing.' : `${cupsLeft(data, s.stock)} left. ${s.lastWeigh ? `Weighed ${M.dayText(s.lastWeigh.date)}.` : 'Never weighed.'}`),
-    h('div', { className: 'actions' }, add('Add a weigh-in', 'weigh'), add('Add beans bought', 'purchase')));
+  // Three purchases do not need a chart: the last price as a sentence, the two before it, and every purchase on request.
   const price = h('section', { className: 'stack' }, h('h2', {}, 'Price per kg'),
-    !M.purchases(data).length ? h('p', { className: 'sub' }, 'No beans bought yet.') : timeChart(pu.map(p => ({ t: ms(p.date), y: p.perKg, dot: 1, read: priceRead(p) })), { title: pu.length ? `Price per kg of ${plural(pu.length, 'purchase')}, latest ${eur(pu.at(-1).perKg)}` : '', fmt: eurAxis, line: false, onAll: showAll(ctx) }),
-    pu.length > 0 && numbers(null, 'Price per kg by purchase', ['Date', 'kg', 'Paid', 'Per kg', 'Before discount', 'Note'], pu.map(p => [M.dayText(p.date), String(+p.kg.toFixed(2)), eur(p.paid), eur(p.perKg), eur(p.listPerKg), p.note]).reverse()));
-  return [title, h('div', { className: 'cols money-cols' }, h('div', { className: 'col' }, stock, against), h('div', { className: 'col' }, lasts, price))];
+    !lastP ? h('p', { className: 'sub' }, 'No beans bought yet.') : [
+      h('p', {}, `The last beans cost ${eur(lastP.perKg)} per kg: ${+lastP.kg.toFixed(2)} kg for ${eur(lastP.paid)} on ${M.dayText(lastP.date)}${lastP.listPerKg > lastP.perKg + .005 ? `, ${eur(lastP.listPerKg)} before discount` : ''}.`),
+      before.length > 0 && h('p', { className: 'sub' }, `Before that: ${before.map(p => `${eur(p.perKg)} on ${M.dayText(p.date)}`).join(', ')}.`),
+      numbers(null, 'Price per kg by purchase', ['Date', 'kg', 'Paid', 'Per kg', 'Before discount', 'Note'], all.map(p => [M.dayText(p.date), String(+p.kg.toFixed(2)), eur(p.paid), eur(p.perKg), eur(p.listPerKg), p.note]).reverse())]);
+  return [title, lead, h('div', { className: 'cols money-cols' }, h('div', { className: 'col' }, stock), h('div', { className: 'col' }, against, price))];
 }

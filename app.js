@@ -10,8 +10,9 @@ const $ = id => document.getElementById(id), KEY = 'coffee-tracker';
 const VIEWS = { overview, money, beans };
 const TITLES = { overview: 'Ledger', money: 'Money', beans: 'Beans' };
 // quick: what is typed in "New entry", kept here so it survives redraws. sheet: on a phone, whether the pane is up.
-// more: whether the ledger shows every entry or only the newest.
-const state = { store: null, data: null, view: null, range: '12', query: '', filter: 'all', more: false, busy: false, drawn: null, quick: null, sheet: false };
+// more: whether the ledger shows every entry or only the newest. last: what was saved last, with its Undo.
+// flash: the ids of the rows that save touched, lit up for a moment. five: the people offered by name in the pane.
+const state = { store: null, data: null, view: null, range: '12', query: '', filter: 'all', more: false, busy: false, drawn: null, quick: null, sheet: false, last: null, flash: null, five: null };
 const today = () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const clone = x => x == null ? null : structuredClone(x), same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const stale = m => Object.assign(new Error(m), { stale: true });
@@ -23,13 +24,25 @@ function say(text) {
 // Focus must not fall back to the page top when its element disappears.
 function refocus() { if (document.activeElement === document.body) $('h1')?.focus({ preventScroll: true }); }
 function alertMsg(text) { $('alert').firstElementChild.textContent = text; $('alert').hidden = !text; }
-const hideToast = () => { $('toast').hidden = true; };
+// What was saved last, with its Undo, and the rows it touched lit up for a moment. Beside the ledger it shows in
+// the entry pane, in the line above Save (quick.js). Where the pane is not on screen, on a phone with the sheet
+// down, it shows as a message over the page.
+let flashing;
 function toast(text, { rec, link } = {}) {
-  $('toast').replaceChildren(...[h('p', {}, text),
-    rec && h('button', { type: 'button', onclick: () => undo(rec) }, 'Undo'),
-    link && h('a', { href: link[1], onclick: hideToast }, link[0]),
+  state.last = { text, rec, link };
+  state.flash = new Set(rec ? [rec, ...(rec.more || [])].filter(r => r.after).map(r => r.id) : []);
+  clearTimeout(flashing); flashing = setTimeout(() => { state.flash = null; }, 2500);
+  say(text); render(); showLast();
+}
+const hideToast = () => { state.last = null; showLast(); };
+function showLast() {
+  const l = state.last, inPane = state.view === 'overview' && (!dialog.isOpen() || closing) && (wide.matches || state.sheet);
+  $('toast').hidden = !l || inPane;
+  if (!l || inPane) return;
+  $('toast').replaceChildren(...[h('p', {}, l.text),
+    l.rec && h('button', { type: 'button', onclick: () => undo(l.rec) }, 'Undo'),
+    l.link && h('a', { href: l.link[1], onclick: hideToast }, l.link[0]),
     h('button', { type: 'button', onclick: () => { hideToast(); $('h1')?.focus({ preventScroll: true }); } }, 'Dismiss')].filter(Boolean));
-  $('toast').hidden = false; say(text);
   document.documentElement.style.setProperty('--toast', $('toast').offsetHeight + 24 + 'px');
 }
 
@@ -158,7 +171,7 @@ function syncPane() {
   $('main').dataset.view = state.view || '';
   $('pane').hidden = !home; $('entryForm').hidden = !edit; $('paneAdd').hidden = edit; $('addBtn').hidden = !home;
   $('pane').toggleAttribute('data-open', home && (edit || state.sheet));
-  fitPane();
+  fitPane(); showLast();
 }
 // Beside the ledger the pane never reaches below the window: it scrolls inside itself, with Save at its foot.
 const wide = matchMedia('(min-width:56.25em)');
@@ -209,6 +222,7 @@ function route(ev) {
     if (state.view !== 'overview') showView('overview');
     if (!dialog.isOpen()) { if (!ev) history.replaceState({ cold: true }, ''); openedInApp = !!ev && !history.state?.cold; }
     opener = location.hash;
+    state.last = null; // opening an entry moves on from what was saved before
     if (!dialog.open(r.dialog, r.arg)) { location.replace('#/'); return alertMsg('That entry no longer exists.'); }
     document.title = 'Edit entry · Coffee';
     render(); // the row being edited is marked in the ledger
@@ -235,7 +249,7 @@ function newDay() {
   if (dialog.editing()) return dialog.receipt(); // an open edit keeps its values
   if (!dialog.isOpen() && document.activeElement?.id === 'q') return;
   dialog.newDay(state.drawn, now);
-  state.drawn = now;
+  state.drawn = now; state.five = null;
   render();
 }
 for (const [t, ev] of [[window, 'focus'], [window, 'pageshow'], [document, 'visibilitychange']]) t.addEventListener(ev, newDay);
@@ -263,8 +277,10 @@ const THEME = 'coffee-theme', dark = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => (document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light')) === 'dark';
 function showTheme() {
   const d = isDark();
-  $('theme').lastElementChild.textContent = d ? 'Light' : 'Dark';
-  $('theme').setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to dark mode');
+  // The icon shows where the switch leads: a sun in the dark, a moon in the light.
+  $('theme').dataset.to = d ? 'light' : 'dark';
+  $('theme').title = d ? 'Switch to light mode' : 'Switch to dark mode';
+  $('theme').setAttribute('aria-label', $('theme').title);
 }
 try { const t = localStorage.getItem(THEME); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* private mode */ }
 showTheme();
